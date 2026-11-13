@@ -64,7 +64,9 @@ export default function PengajuanCutiCreate({
     auth,
     leaveTypes = [],
     employees = [],
+    holidays,
 }) {
+    console.log(holidays)
     const user = auth?.user ?? {};
 
     const [alert, setAlert] = useState('');
@@ -93,7 +95,7 @@ export default function PengajuanCutiCreate({
         return_to_work_date: "",
     });
 
-    function calculateWorkDays(startDate, returnDate){
+    function calculateWorkDays(startDate, returnDate, holidays = []){
         if(!startDate || !returnDate) return 0;
 
         const start = new Date(`${startDate}T00:00:00Z`);
@@ -101,21 +103,32 @@ export default function PengajuanCutiCreate({
 
         if(start >= end) return 0;
 
+        const holidaySet = new Set(holidays.map(h => h.date))
+        
         let total = 0;
 
         // console.log((new Date(start)).setUTCDate(new Date(start).getUTCDate + 1));
 
         for(const date = new Date(start); date < end; date.setUTCDate(date.getUTCDate() + 1)){
             const day = date.getUTCDay();
+            const currentDateStr = date.toISOString().split('T')[0];
+            console.log(currentDateStr)
+            console.log(holidaySet)
 
-            if(day !== 0 && day !== 6) total++;
+            const isWeekend = day === 0 || day === 6;
+            const isHoliday = holidaySet.has(currentDateStr);
+            console.log(isHoliday)
+
+            if(!isWeekend && !isHoliday) {
+                total++;
+            }
         }
 
-        return total
+        return total;
     }
 
     const totalDays = useMemo(
-        () => calculateWorkDays(data.start_date, data.return_to_work_date),
+        () => calculateWorkDays(data.start_date, data.return_to_work_date, holidays),
         [data.start_date, data.return_to_work_date],
     );
 
@@ -349,31 +362,40 @@ export default function PengajuanCutiCreate({
                                         </Field>
                                     </div>
 
+                                    {user.bloackleave_status === 1 && (
                                     <div className="sm:col-span-2">
                                         <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-neutral-200 bg-neutral-50 p-4 transition hover:border-[#484D91]/30">
-                                            <input
-                                                type="checkbox"
-                                                checked={data.is_block_leave}
-                                                onChange={(event) =>
-                                                    setData(
-                                                        "is_block_leave",
-                                                        event.target.checked,
-                                                    )
-                                                }
-                                                className="mt-0.5 h-4 w-4 rounded border-neutral-300 text-[#484D91] focus:ring-[#484D91]"
-                                            />
-                                            <span>
-                                                <span className="block text-sm font-medium text-neutral-800">
-                                                    Ajukan sebagai block leave
-                                                </span>
-                                                <span className="mt-0.5 block text-xs leading-5 text-neutral-500">
-                                                    Aktifkan apabila periode ini
-                                                    memenuhi ketentuan block
-                                                    leave perusahaan.
-                                                </span>
-                                            </span>
+                                                <>
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={
+                                                            data.is_block_leave
+                                                        }
+                                                        onChange={(event) =>
+                                                            setData(
+                                                                "is_block_leave",
+                                                                event.target
+                                                                    .checked,
+                                                            )
+                                                        }
+                                                        className="mt-0.5 h-4 w-4 rounded border-neutral-300 text-[#484D91] focus:ring-[#484D91]"
+                                                    />
+                                                    <span>
+                                                        <span className="block text-sm font-medium text-neutral-800">
+                                                            Ajukan sebagai block
+                                                            leave
+                                                        </span>
+                                                        <span className="mt-0.5 block text-xs leading-5 text-neutral-500">
+                                                            Aktifkan apabila
+                                                            periode ini memenuhi
+                                                            ketentuan block
+                                                            leave perusahaan.
+                                                        </span>
+                                                    </span>
+                                                </>
                                         </label>
                                     </div>
+                                    )}
                                 </div>
                             </section>
 

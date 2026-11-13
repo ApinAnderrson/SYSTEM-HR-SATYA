@@ -39,6 +39,8 @@ export default function EmployeeHierarchy({
     const approval1 = approvers[0];
     const approval2 = approvers[1];
 
+    // console.log(approvers);
+
     function getApprovers(hierarchy){
         const ids = [
             hierarchy.kabag_user_id,
@@ -427,22 +429,20 @@ export default function EmployeeHierarchy({
                                 <tbody className="divide-y divide-slate-100 text-slate-700">
                                     {hierarchies.map((hierarchy, i) => {
                                         console.log(hierarchy.id);
+
                                         const approvers = [
-                                            ...new Set(
-                                                [
-                                                    hierarchy.kabag_user_id,
-                                                    hierarchy.manager_user_id,
-                                                    hierarchy.director_1_user_id,
-                                                    hierarchy.director_2_user_id,
-                                                ]
-                                                    .filter(
-                                                        (id) =>
-                                                            id !== "" &&
-                                                            id !== null,
-                                                    )
-                                                    .map(String),
-                                            ),
-                                        ].map((id) => selectedEmployeeData(id));
+                                            hierarchy.kabag_user_id,
+                                            hierarchy.manager_user_id,
+                                            hierarchy.director_1_user_id,
+                                            hierarchy.director_2_user_id,
+                                        ]
+                                            .filter(
+                                                (id) => id != null && id !== "",
+                                            )
+                                            .map(String)
+                                            .map((id) =>
+                                                selectedEmployeeData(id),
+                                            );
 
                                         console.log(approvers);
 
@@ -473,12 +473,12 @@ export default function EmployeeHierarchy({
                                                 </td>
                                                 <td className="px-6 py-4 capitalize">
                                                     <strong className="block text-slate-900">
-                                                        {approvers[1].name}
+                                                        {approvers[1]?.name}
                                                     </strong>
                                                     <span className="text-xs text-slate-500">
                                                         {
                                                             approvers[1]
-                                                                .position_name
+                                                                ?.position_name
                                                         }
                                                     </span>
                                                 </td>

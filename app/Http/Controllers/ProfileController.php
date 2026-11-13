@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Models\Nominative;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,7 +19,11 @@ class ProfileController extends Controller
      * Display the user's profile form.
      */
     public function index(){
-        return Inertia::render('UserManagement/Profile/UserProfile');
+        $userId = Auth::user()->id;
+        $nominatives = Nominative::where('user_id', $userId)->first();
+        return Inertia::render('UserManagement/Profile/UserProfile', [
+            'nominatives' => $nominatives
+        ]);
     }
 
     public function edit(Request $request): Response
@@ -34,6 +39,7 @@ class ProfileController extends Controller
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
+        // dd($request);
         $request->user()->fill($request->validated());
 
         if ($request->user()->isDirty('email')) {
@@ -102,8 +108,6 @@ class ProfileController extends Controller
             'religion' => 'required',
             'gender' => 'required',
             'address' => 'required',
-            'marriage_status' => 'required',
-            'worship_status' => 'required',
             'birth_date' => 'required',
             'num_tlp' => 'required',
         ]);
@@ -118,10 +122,44 @@ class ProfileController extends Controller
             'religion' => $validate['religion'],
             'gender' => $validate['gender'],
             'address' => $validate['address'],
-            'marriage_status' => $validate['marriage_status'],
-            'worship_visit' => $validate['worship_visit'],
             'birth_date' => $validate['birth_date'],
             'num_tlp' => $validate['num_tlp'],
         ]);
+    }
+    
+    public function updateNullableData(Request $request, $id){
+        $validate = $request->validate([
+            'name' => 'required',
+            'religion' => 'required',
+            'gender' => 'required',
+            'address' => 'required',
+            'birth_date' => 'required',
+            'num_tlp' => 'required',
+            'email' => 'required',
+            'signature_link' => 'required',
+        ]);
+
+        // dd($request, $id);
+        /**
+         * @var \App\Models\User
+         */
+        $user = Auth::user();
+
+        $user->update([
+            'name' => $validate['name'],
+            'religion' => $validate['religion'],
+            'gender' => $validate['gender'],
+            'address' => $validate['address'],
+            'birth_date' => $validate['birth_date'],
+            'num_tlp' => $validate['num_tlp'],
+            'email' => $validate['email'],
+            'signature_link' => $validate['signature_link'],
+        ]);
+
+        if($user['update_nominative'] === 0){
+            return redirect('/complete-nominative');
+        }
+
+        return redirect('/dashboard');
     }
 }

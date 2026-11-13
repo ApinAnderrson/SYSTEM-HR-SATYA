@@ -14,6 +14,7 @@ return new class extends Migration
         Schema::create('calendars', function (Blueprint $table) {
             $table->id();
             $table->string('title');
+            $table->foreignId('group_id')->constrained('calendar_group_events');
             $table->string('category');
             $table->date('date');
             $table->time('start_time')->nullable();

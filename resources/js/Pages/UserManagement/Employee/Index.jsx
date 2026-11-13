@@ -5,7 +5,10 @@ import { Head, Link, router, useForm } from "@inertiajs/react";
 import {
     Building2,
     Edit3,
+    Notebook,
     Plus,
+    Printer,
+    RotateCcw,
     Search,
     Trash2,
     UserRound,
@@ -36,7 +39,9 @@ export default function EmployeeIndex({ auth, employees, filters = {} }) {
     const [employeeToDelete, setEmployeeToDelete] = useState(null);
     const [deleting, setDeleting] = useState(false);
     const [activeTab, setActiveTab] = useState("account"); // 'account', 'personal', or 'work'
-    const [selectedEditId, setSelectedId] = useState('');
+    const [selectedEditId, setSelectedEditId] = useState('');
+    const [processingNominative, setProcessingNominative] = useState(false);
+    const [selectedUser, setSelectedUser] = useState();
 
     function handleNext(e) {
         e.preventDefault();
@@ -63,8 +68,6 @@ export default function EmployeeIndex({ auth, employees, filters = {} }) {
             position_name: "",
             division: "",
             address: "",
-            marriage_status: "",
-            worship_visit: "",
             birth_date: "",
             date_of_entry: "",
             remaining_annual_leave: 0,
@@ -127,11 +130,35 @@ export default function EmployeeIndex({ auth, employees, filters = {} }) {
         data, {
             onSuccess: () => {
                 setPopup("");
-                setSelectedId(null);
+                setSelectedEditId(null);
                 toast.success('Berhasil update data karyawan.')
             }
         }
     )
+    }
+
+
+    function handleResetNominative(e) {
+        e.preventDefault();
+        if (processingNominative) return;
+
+        router.post(
+            route("nominative.trigger"),
+            {},
+            {
+                preserveScroll: true,
+                onStart: () => setProcessingNominative(true),
+                onSuccess: () => {
+                    toast.success("Berhasil kirim reset nominatif.");
+                    closePopup();
+                },
+                onError: (errors) => {
+                    toast.error("Terjadi kesalahan. Hubungi bagian IT segera.");
+                    console.error("Gagal memicu pengkinian:", errors);
+                },
+                onFinish: () => setProcessingNominative(false),
+            },
+        );
     }
 
     function closePopup() {
@@ -141,7 +168,56 @@ export default function EmployeeIndex({ auth, employees, filters = {} }) {
         // clearErrors();
     }
 
-    console.log(data);
+    const safeOpenWindow = (url) => {
+        if (typeof url !== "string" || !url) return;
+        const win = window.open(url, "_blank", "noopener,noreferrer");
+        if (win) win.opener = null;
+    };
+
+    const statusMap = {
+        "Semua status": "",
+        Aktif: "active",
+        "Tidak aktif": "inactive",
+    };
+
+    console.log(selectedUser);
+
+    const careerForm = useForm({
+        user_id: selectedUser || "",
+        category: "mutation", // 'mutation' | 'committee'
+        title: "",
+        from_division: selectedUser?.division || "",
+        from_position: selectedUser?.position_name || "",
+        to_division: "",
+        to_position: "",
+        role: "",
+        reference_number: "",
+        start_date: "",
+        end_date: "",
+        notes: "",
+    });
+
+    function handleStoreCareerLog(e) {
+        e.preventDefault();
+
+        careerForm.post(route("careerlog.store"), {
+            preserveScroll: true,
+            onSuccess: () => {
+                toast.success("Riwayat karyawan berhasil ditambahkan.");
+                careerForm.reset();
+                closePopup();
+            },
+            onError: () => {
+                toast.error(
+                    "Gagal menyimpan riwayat. Periksa kembali inputan.",
+                );
+            },
+        });
+    }
+
+    // Reverse lookup so the input displays the right label based on `status`
+    const selectedLabel =
+        Object.keys(statusMap).find((key) => statusMap[key] === status) || "";
 
     return (
         <>
@@ -163,13 +239,22 @@ export default function EmployeeIndex({ auth, employees, filters = {} }) {
                             </p>
                         </div>
 
-                        <button
-                            onClick={() => setPopup("newUser")}
-                            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#282B64] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1f2255]"
-                        >
-                            <Plus className="h-4 w-4" />
-                            Tambah Karyawan
-                        </button>
+                        <div className="flex gap-5">
+                            <button
+                                onClick={() => setPopup("newUser")}
+                                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#282B64] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1f2255]"
+                            >
+                                <Plus className="h-4 w-4" />
+                                Tambah Karyawan
+                            </button>
+                            <button
+                                onClick={() => setPopup("nominative")}
+                                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#282B64] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1f2255]"
+                            >
+                                <RotateCcw className="h-4 w-4" />
+                                Pembaruan Nominatif
+                            </button>
+                        </div>
                     </div>
 
                     <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
@@ -190,17 +275,20 @@ export default function EmployeeIndex({ auth, employees, filters = {} }) {
                                 />
                             </div>
 
-                            <select
-                                value={status}
-                                onChange={(event) =>
-                                    setStatus(event.target.value)
-                                }
-                                className="h-11 rounded-xl border-neutral-300 text-sm focus:border-[#484D91] focus:ring-[#484D91] sm:w-44"
-                            >
-                                <option value="">Semua status</option>
-                                <option value="active">Aktif</option>
-                                <option value="inactive">Tidak aktif</option>
-                            </select>
+                            <div className="sm:w-44">
+                                <DropdownString
+                                    list={[
+                                        "Semua status",
+                                        "Aktif",
+                                        "Tidak aktif",
+                                    ]}
+                                    data={selectedLabel}
+                                    setData={(selected) =>
+                                        setStatus(statusMap[selected] ?? "")
+                                    }
+                                    placeholder="Semua status"
+                                />
+                            </div>
 
                             <button
                                 type="submit"
@@ -253,7 +341,7 @@ export default function EmployeeIndex({ auth, employees, filters = {} }) {
                                         const isCurrentUser =
                                             employee.id === auth.user.id;
 
-                                            console.log(employee)
+                                        console.log(employee);
 
                                         return (
                                             <tr
@@ -306,30 +394,104 @@ export default function EmployeeIndex({ auth, employees, filters = {} }) {
                                                 <td className="whitespace-nowrap px-6 py-4 text-right">
                                                     <div className="flex justify-end gap-2">
                                                         <button
-                                                            onClick={() =>{
-                                                                    setData({
-                                                                        nik: employee.nik,
-                                                                        is_active: employee.is_active,
-                                                                        name: employee.name,
-                                                                        religion: employee.religion,
-                                                                        gender: employee.gender,
-                                                                        office: employee.office,
-                                                                        hierarchy: employee.hierarchy,
-                                                                        position_name: employee.position_name,
-                                                                        division: employee.division,
-                                                                        address: employee.address,
-                                                                        marriage_status: employee.marriage_status,
-                                                                        worship_visit: employee.worship_visit,
-                                                                        birth_date: employee.birth_date,
-                                                                        date_of_entry: employee.date_of_entry,
-                                                                        remaining_annual_leave: employee.remaining_annual_leave,
-                                                                        blockleave_status: employee.blockleave_status,
-                                                                        password: employee.password,
-                                                                        signature_link: employee.signature_link,
-                                                                        num_tlp: employee.num_tlp,
-                                                                    })
-                                                                    setPopup("editUser")
-                                                                    setSelectedId(employee.id)
+                                                            onClick={() => {
+                                                                setSelectedUser(
+                                                                    employee,
+                                                                );
+                                                                careerForm.setData(
+                                                                    {
+                                                                        user_id:
+                                                                            employee.id,
+                                                                        category:
+                                                                            "mutation",
+                                                                        title: "",
+                                                                        from_division:
+                                                                            employee.division ||
+                                                                            "",
+                                                                        from_position:
+                                                                            employee.position_name ||
+                                                                            "",
+                                                                        to_division:
+                                                                            "",
+                                                                        to_position:
+                                                                            "",
+                                                                        role: "",
+                                                                        reference_number:
+                                                                            "",
+                                                                        start_date:
+                                                                            "",
+                                                                        end_date:
+                                                                            "",
+                                                                        notes: "",
+                                                                    },
+                                                                );
+                                                                setPopup(
+                                                                    "careerLog",
+                                                                );
+                                                            }}
+                                                            className="grid h-9 w-9 place-items-center rounded-lg border border-neutral-200 text-neutral-500 transition hover:border-[#484D91]/30 hover:bg-[#484D91]/5 hover:text-[#484D91] disabled:cursor-not-allowed disabled:opacity-40"
+                                                        >
+                                                            <Notebook className="w-4 h-4" />
+                                                        </button>
+                                                        <button
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                safeOpenWindow(
+                                                                    route(
+                                                                        "nominative.pdf",
+                                                                        encodeURIComponent(
+                                                                            employee.id,
+                                                                        ),
+                                                                    ),
+                                                                );
+                                                            }}
+                                                            disabled={
+                                                                !employee.update_nominative
+                                                            }
+                                                            className="grid h-9 w-9 place-items-center rounded-lg border border-neutral-200 text-neutral-500 transition hover:border-[#484D91]/30 hover:bg-[#484D91]/5 hover:text-[#484D91] disabled:cursor-not-allowed disabled:opacity-40"
+                                                        >
+                                                            <Printer className="w-4 h-4" />
+                                                        </button>
+                                                        <button
+                                                            onClick={() => {
+                                                                setData({
+                                                                    nik: employee.nik,
+                                                                    is_active:
+                                                                        employee.is_active,
+                                                                    name: employee.name,
+                                                                    religion:
+                                                                        employee.religion,
+                                                                    gender: employee.gender,
+                                                                    office: employee.office,
+                                                                    hierarchy:
+                                                                        employee.hierarchy,
+                                                                    position_name:
+                                                                        employee.position_name,
+                                                                    division:
+                                                                        employee.division,
+                                                                    address:
+                                                                        employee.address,
+                                                                    birth_date:
+                                                                        employee.birth_date,
+                                                                    date_of_entry:
+                                                                        employee.date_of_entry,
+                                                                    remaining_annual_leave:
+                                                                        employee.remaining_annual_leave,
+                                                                    blockleave_status:
+                                                                        employee.blockleave_status,
+                                                                    password:
+                                                                        employee.password,
+                                                                    signature_link:
+                                                                        employee.signature_link,
+                                                                    num_tlp:
+                                                                        employee.num_tlp,
+                                                                });
+                                                                setPopup(
+                                                                    "editUser",
+                                                                );
+                                                                setSelectedEditId(
+                                                                    employee.id,
+                                                                );
                                                             }}
                                                             className="grid h-9 w-9 place-items-center rounded-lg border border-neutral-200 text-neutral-500 transition hover:border-[#484D91]/30 hover:bg-[#484D91]/5 hover:text-[#484D91]"
                                                             aria-label={`Edit ${employee.name}`}
@@ -654,7 +816,7 @@ export default function EmployeeIndex({ auth, employees, filters = {} }) {
                                             />
                                         </div>
 
-                                        <div>
+                                        {/* <div>
                                             <DropdownString
                                                 label="Status Pernikahan"
                                                 list={[
@@ -673,7 +835,7 @@ export default function EmployeeIndex({ auth, employees, filters = {} }) {
                                                 errors={errors.marriage_status}
                                                 placeholder="Pilih Status Pernikahan"
                                             />
-                                        </div>
+                                        </div> */}
 
                                         <div className="sm:col-span-2">
                                             <label className="mb-1.5 block text-sm font-medium text-neutral-700">
@@ -755,15 +917,11 @@ export default function EmployeeIndex({ auth, employees, filters = {} }) {
                                                 ]}
                                                 data={data.hierarchy}
                                                 setData={(value) =>
-                                                    setData(
-                                                        "hierarchy",
-                                                        value,
-                                                    )
+                                                    setData("hierarchy", value)
                                                 }
                                                 errors={errors.hierarchy}
                                                 placeholder="Pilih Status Pernikahan"
                                             />
-                                            
                                         </div>
 
                                         <div>
@@ -839,23 +997,6 @@ export default function EmployeeIndex({ auth, employees, filters = {} }) {
                                             />
                                         </div>
 
-                                        <div>
-                                            <label className="mb-1.5 block text-sm font-medium text-neutral-700">
-                                                Kunjungan Ibadah
-                                            </label>
-                                            <input
-                                                type="text"
-                                                value={data.worship_visit}
-                                                onChange={(e) =>
-                                                    setData(
-                                                        "worship_visit",
-                                                        e.target.value,
-                                                    )
-                                                }
-                                                className="h-11 w-full rounded-xl border-neutral-300 text-sm focus:border-[#484D91] focus:ring-[#484D91]"
-                                            />
-                                        </div>
-
                                         <div className="col-span-2">
                                             <label className="mb-1.5 block text-sm font-medium text-neutral-700">
                                                 Link Tanda Tangan
@@ -924,7 +1065,607 @@ export default function EmployeeIndex({ auth, employees, filters = {} }) {
                         </div>
                     </div>
                 )}
-                
+
+                {popup === "careerLog" && (
+                    <div
+                        className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
+                        onClick={(event) => {
+                            if (
+                                event.target === event.currentTarget &&
+                                !careerForm.processing
+                            ) {
+                                closePopup();
+                            }
+                        }}
+                    >
+                        <div
+                            role="dialog"
+                            aria-modal="true"
+                            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"
+                        >
+                            {/* HEADER */}
+                            <div className="mb-6 flex items-start justify-between gap-4">
+                                <div>
+                                    <h2 className="text-xl font-bold text-slate-900">
+                                        Tambah Riwayat Karyawan
+                                    </h2>
+                                    <p className="mt-1 text-sm text-slate-500">
+                                        Pilih kategori riwayat di bawah lalu
+                                        lengkapi detailnya.
+                                    </p>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={closePopup}
+                                    className="rounded-lg px-2 text-2xl text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                                >
+                                    ×
+                                </button>
+                            </div>
+
+                            {/* TABS NAVIGATION (KATEGORI RIWAYAT) */}
+                            <div className="mb-6 flex gap-6 border-b border-neutral-200">
+                                {[
+                                    {
+                                        key: "mutation",
+                                        label: "1. Mutasi / Pindah Divisi",
+                                    },
+                                    {
+                                        key: "committee",
+                                        label: "2. Kepanitiaan Acara",
+                                    },
+                                ].map((tab) => (
+                                    <button
+                                        key={tab.key}
+                                        type="button"
+                                        onClick={() =>
+                                            careerForm.setData(
+                                                "category",
+                                                tab.key,
+                                            )
+                                        }
+                                        className={`border-b-2 pb-3 text-sm font-semibold transition-colors ${
+                                            careerForm.data.category === tab.key
+                                                ? "border-[#484D91] text-[#484D91]"
+                                                : "border-transparent text-neutral-400 hover:text-neutral-700"
+                                        }`}
+                                    >
+                                        {tab.label}
+                                    </button>
+                                ))}
+                            </div>
+
+                            {/* FORM BODY */}
+                            <form
+                                onSubmit={handleStoreCareerLog}
+                                className="flex h-fit max-h-[55vh] flex-col gap-5 overflow-y-auto pl-2 pr-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                            >
+                                {/* TAB 1: MUTASI / PINDAH DIVISI */}
+                                {careerForm.data.category === "mutation" && (
+                                    <div className="grid gap-5 sm:grid-cols-2 animate-in fade-in slide-in-from-right-4 duration-300">
+                                        <div>
+                                            <label className="mb-1.5 block text-sm font-medium text-neutral-700">
+                                                Judul Mutasi{" "}
+                                                <span className="text-rose-500">
+                                                    *
+                                                </span>
+                                            </label>
+                                            <input
+                                                type="text"
+                                                required
+                                                value={careerForm.data.title}
+                                                onChange={(e) =>
+                                                    careerForm.setData(
+                                                        "title",
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                className="h-11 w-full rounded-xl border-neutral-300 text-sm focus:border-[#484D91] focus:ring-[#484D91]"
+                                                placeholder="Contoh: Mutasi Divisi Operasional ke IT"
+                                            />
+                                        </div>
+
+                                        <div>
+                                            <label className="mb-1.5 block text-sm font-medium text-neutral-700">
+                                                Nomor SK
+                                            </label>
+                                            <input
+                                                type="text"
+                                                value={
+                                                    careerForm.data
+                                                        .reference_number
+                                                }
+                                                onChange={(e) =>
+                                                    careerForm.setData(
+                                                        "reference_number",
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                className="h-11 w-full rounded-xl border-neutral-300 text-sm focus:border-[#484D91] focus:ring-[#484D91]"
+                                                placeholder="Contoh: SK/HRD/2026/042"
+                                            />
+                                        </div>
+
+                                        <div>
+                                            <label className="mb-1.5 block text-sm font-medium text-neutral-700">
+                                                Divisi Sebelumnya
+                                            </label>
+                                            <input
+                                                type="text"
+                                                value={
+                                                    careerForm.data
+                                                        .from_division
+                                                }
+                                                onChange={(e) =>
+                                                    careerForm.setData(
+                                                        "from_division",
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                className="h-11 w-full rounded-xl border-neutral-300 text-sm focus:border-[#484D91] focus:ring-[#484D91]"
+                                                placeholder="Contoh: Operasional"
+                                            />
+                                        </div>
+
+                                        <div>
+                                            <label className="mb-1.5 block text-sm font-medium text-neutral-700">
+                                                Jabatan Sebelumnya
+                                            </label>
+                                            <input
+                                                type="text"
+                                                value={
+                                                    careerForm.data
+                                                        .from_position
+                                                }
+                                                onChange={(e) =>
+                                                    careerForm.setData(
+                                                        "from_position",
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                className="h-11 w-full rounded-xl border-neutral-300 text-sm focus:border-[#484D91] focus:ring-[#484D91]"
+                                                placeholder="Contoh: Staff Operasional"
+                                            />
+                                        </div>
+
+                                        <div>
+                                            <label className="mb-1.5 block text-sm font-medium text-neutral-700">
+                                                Divisi Baru{" "}
+                                                <span className="text-rose-500">
+                                                    *
+                                                </span>
+                                            </label>
+                                            <input
+                                                type="text"
+                                                required
+                                                value={
+                                                    careerForm.data.to_division
+                                                }
+                                                onChange={(e) =>
+                                                    careerForm.setData(
+                                                        "to_division",
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                className="h-11 w-full rounded-xl border-neutral-300 text-sm focus:border-[#484D91] focus:ring-[#484D91]"
+                                                placeholder="Contoh: IT"
+                                            />
+                                        </div>
+
+                                        <div>
+                                            <label className="mb-1.5 block text-sm font-medium text-neutral-700">
+                                                Jabatan Baru{" "}
+                                                <span className="text-rose-500">
+                                                    *
+                                                </span>
+                                            </label>
+                                            <input
+                                                type="text"
+                                                required
+                                                value={
+                                                    careerForm.data.to_position
+                                                }
+                                                onChange={(e) =>
+                                                    careerForm.setData(
+                                                        "to_position",
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                className="h-11 w-full rounded-xl border-neutral-300 text-sm focus:border-[#484D91] focus:ring-[#484D91]"
+                                                placeholder="Contoh: IT Staff"
+                                            />
+                                        </div>
+
+                                        <div>
+                                            <label className="mb-1.5 block text-sm font-medium text-neutral-700">
+                                                Tanggal Efektif Mulai{" "}
+                                                <span className="text-rose-500">
+                                                    *
+                                                </span>
+                                            </label>
+                                            <input
+                                                type="date"
+                                                required
+                                                value={
+                                                    careerForm.data.start_date
+                                                }
+                                                onChange={(e) =>
+                                                    careerForm.setData(
+                                                        "start_date",
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                onFocus={(event) => {
+                                                    try {
+                                                        event.currentTarget.showPicker?.();
+                                                    } catch (error) {
+                                                        console.warn(
+                                                            "Date picker gagal dibuka:",
+                                                            error,
+                                                        );
+                                                    }
+                                                }}
+                                                className="h-11 w-full rounded-xl border-neutral-300 text-sm focus:border-[#484D91] focus:ring-[#484D91]"
+                                            />
+                                        </div>
+
+                                        <div>
+                                            <label className="mb-1.5 block text-sm font-medium text-neutral-700">
+                                                Tanggal Selesai
+                                            </label>
+                                            <input
+                                                type="date"
+                                                value={careerForm.data.end_date}
+                                                onChange={(e) =>
+                                                    careerForm.setData(
+                                                        "end_date",
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                onFocus={(event) => {
+                                                    try {
+                                                        event.currentTarget.showPicker?.();
+                                                    } catch (error) {
+                                                        console.warn(
+                                                            "Date picker gagal dibuka:",
+                                                            error,
+                                                        );
+                                                    }
+                                                }}
+                                                className="h-11 w-full rounded-xl border-neutral-300 text-sm focus:border-[#484D91] focus:ring-[#484D91]"
+                                            />
+                                        </div>
+
+                                        <div className="sm:col-span-2">
+                                            <label className="mb-1.5 block text-sm font-medium text-neutral-700">
+                                                Catatan Tambahan
+                                            </label>
+                                            <textarea
+                                                rows="2"
+                                                value={careerForm.data.notes}
+                                                onChange={(e) =>
+                                                    careerForm.setData(
+                                                        "notes",
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                className="w-full rounded-xl border-neutral-300 text-sm focus:border-[#484D91] focus:ring-[#484D91]"
+                                                placeholder="Keterangan tambahan mengenai mutasi"
+                                            />
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* TAB 2: KEPANITIAAN ACARA */}
+                                {careerForm.data.category === "committee" && (
+                                    <div className="grid gap-5 sm:grid-cols-2 animate-in fade-in slide-in-from-right-4 duration-300">
+                                        <div className="sm:col-span-2">
+                                            <label className="mb-1.5 block text-sm font-medium text-neutral-700">
+                                                Nama Acara / Kegiatan{" "}
+                                                <span className="text-rose-500">
+                                                    *
+                                                </span>
+                                            </label>
+                                            <input
+                                                type="text"
+                                                required
+                                                value={careerForm.data.title}
+                                                onChange={(e) =>
+                                                    careerForm.setData(
+                                                        "title",
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                className="h-11 w-full rounded-xl border-neutral-300 text-sm focus:border-[#484D91] focus:ring-[#484D91]"
+                                                placeholder="Contoh: HUT Perusahaan ke-15 / Family Gathering"
+                                            />
+                                        </div>
+
+                                        <div>
+                                            <label className="mb-1.5 block text-sm font-medium text-neutral-700">
+                                                Peran / Jabatan Kepanitiaan{" "}
+                                                <span className="text-rose-500">
+                                                    *
+                                                </span>
+                                            </label>
+                                            <input
+                                                type="text"
+                                                required
+                                                value={careerForm.data.role}
+                                                onChange={(e) =>
+                                                    careerForm.setData(
+                                                        "role",
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                className="h-11 w-full rounded-xl border-neutral-300 text-sm focus:border-[#484D91] focus:ring-[#484D91]"
+                                                placeholder="Contoh: Ketua Panitia, Sekretaris"
+                                            />
+                                        </div>
+
+                                        <div>
+                                            <label className="mb-1.5 block text-sm font-medium text-neutral-700">
+                                                Nomor Surat Tugas
+                                            </label>
+                                            <input
+                                                type="text"
+                                                value={
+                                                    careerForm.data
+                                                        .reference_number
+                                                }
+                                                onChange={(e) =>
+                                                    careerForm.setData(
+                                                        "reference_number",
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                className="h-11 w-full rounded-xl border-neutral-300 text-sm focus:border-[#484D91] focus:ring-[#484D91]"
+                                                placeholder="Contoh: ST/HRD/2026/018"
+                                            />
+                                        </div>
+
+                                        <div>
+                                            <label className="mb-1.5 block text-sm font-medium text-neutral-700">
+                                                Tanggal Mulai{" "}
+                                                <span className="text-rose-500">
+                                                    *
+                                                </span>
+                                            </label>
+                                            <input
+                                                type="date"
+                                                required
+                                                value={
+                                                    careerForm.data.start_date
+                                                }
+                                                onChange={(e) =>
+                                                    careerForm.setData(
+                                                        "start_date",
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                onFocus={(event) => {
+                                                    try {
+                                                        event.currentTarget.showPicker?.();
+                                                    } catch (error) {
+                                                        console.warn(
+                                                            "Date picker gagal dibuka:",
+                                                            error,
+                                                        );
+                                                    }
+                                                }}
+                                                className="h-11 w-full rounded-xl border-neutral-300 text-sm focus:border-[#484D91] focus:ring-[#484D91]"
+                                            />
+                                        </div>
+
+                                        <div>
+                                            <label className="mb-1.5 block text-sm font-medium text-neutral-700">
+                                                Tanggal Selesai
+                                            </label>
+                                            <input
+                                                type="date"
+                                                value={careerForm.data.end_date}
+                                                onChange={(e) =>
+                                                    careerForm.setData(
+                                                        "end_date",
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                onFocus={(event) => {
+                                                    try {
+                                                        event.currentTarget.showPicker?.();
+                                                    } catch (error) {
+                                                        console.warn(
+                                                            "Date picker gagal dibuka:",
+                                                            error,
+                                                        );
+                                                    }
+                                                }}
+                                                className="h-11 w-full rounded-xl border-neutral-300 text-sm focus:border-[#484D91] focus:ring-[#484D91]"
+                                            />
+                                        </div>
+
+                                        <div className="sm:col-span-2">
+                                            <label className="mb-1.5 block text-sm font-medium text-neutral-700">
+                                                Catatan Tambahan
+                                            </label>
+                                            <textarea
+                                                rows="2"
+                                                value={careerForm.data.notes}
+                                                onChange={(e) =>
+                                                    careerForm.setData(
+                                                        "notes",
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                className="w-full rounded-xl border-neutral-300 text-sm focus:border-[#484D91] focus:ring-[#484D91]"
+                                                placeholder="Deskripsi singkat tugas kepanitiaan"
+                                            />
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* ACTION BUTTONS */}
+                                <div className="mt-8 flex items-center justify-between border-t border-neutral-100 pt-5">
+                                    <button
+                                        type="button"
+                                        onClick={closePopup}
+                                        className="h-11 rounded-xl px-5 text-sm font-medium text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-900"
+                                    >
+                                        Batal
+                                    </button>
+
+                                    <div className="flex gap-3">
+                                        <button
+                                            type="submit"
+                                            disabled={careerForm.processing}
+                                            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#282B64] px-8 text-sm font-semibold text-white shadow-md transition hover:bg-[#1f2255] disabled:cursor-wait disabled:opacity-60"
+                                        >
+                                            {careerForm.processing
+                                                ? "Menyimpan..."
+                                                : "Simpan Riwayat"}
+                                        </button>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                )}
+
+                {/* NOMINATIVE UPDATE CONFIRMATION POPUP */}
+                {popup === "nominative" && (
+                    <div
+                        className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm transition-opacity"
+                        onClick={(event) => {
+                            if (
+                                event.target === event.currentTarget &&
+                                !processing
+                            ) {
+                                closePopup();
+                            }
+                        }}
+                    >
+                        <div
+                            role="dialog"
+                            aria-modal="true"
+                            aria-labelledby="nominative-modal-title"
+                            className="relative w-full max-w-md overflow-hidden rounded-2xl bg-white p-6 shadow-2xl ring-1 ring-slate-900/5"
+                        >
+                            {/* Top Close Button */}
+                            <button
+                                type="button"
+                                onClick={closePopup}
+                                disabled={processing}
+                                aria-label="Tutup"
+                                className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50"
+                            >
+                                <svg
+                                    className="h-5 w-5"
+                                    viewBox="0 0 20 20"
+                                    fill="currentColor"
+                                >
+                                    <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" />
+                                </svg>
+                            </button>
+
+                            <form onSubmit={handleResetNominative}>
+                                {/* Icon & Header */}
+                                <div className="flex flex-col items-center text-center sm:items-start sm:text-left">
+                                    <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-[#282B64]/10 text-[#282B64]">
+                                        <svg
+                                            className="h-6 w-6"
+                                            fill="none"
+                                            viewBox="0 0 24 24"
+                                            strokeWidth="1.8"
+                                            stroke="currentColor"
+                                        >
+                                            <path
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                                d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"
+                                            />
+                                        </svg>
+                                    </div>
+
+                                    <h2
+                                        id="nominative-modal-title"
+                                        className="text-lg font-bold text-slate-900"
+                                    >
+                                        Pembaruan Data Nominatif
+                                    </h2>
+                                    <p className="mt-1.5 text-sm leading-relaxed text-slate-500">
+                                        Sistem akan mengirimkan notifikasi
+                                        pengkinian data kepada seluruh karyawan
+                                        aktif dan menjadwalkan reset otomatis.
+                                    </p>
+                                </div>
+
+                                {/* Info Summary Box */}
+                                <div className="mt-5 rounded-xl border border-slate-100 bg-slate-50/80 p-3.5 text-xs text-slate-600">
+                                    <div className="flex items-center gap-2.5">
+                                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#282B64]" />
+                                        <span>
+                                            Notifikasi dikirim otomatis ke semua
+                                            karyawan aktif.
+                                        </span>
+                                    </div>
+                                    <div className="mt-2 flex items-center gap-2.5">
+                                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#282B64]" />
+                                        <span>
+                                            Status nominatif akan di-reset
+                                            sesuai jadwal sistem.
+                                        </span>
+                                    </div>
+                                </div>
+
+                                {/* Action Buttons */}
+                                <div className="mt-6 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
+                                    <button
+                                        type="button"
+                                        onClick={closePopup}
+                                        disabled={processing}
+                                        className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50"
+                                    >
+                                        Batal
+                                    </button>
+
+                                    <button
+                                        type="submit"
+                                        disabled={processing}
+                                        className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#282B64] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1f2255] focus:outline-none focus:ring-2 focus:ring-[#282B64]/40 focus:ring-offset-2 disabled:cursor-wait disabled:opacity-70"
+                                    >
+                                        {processing ? (
+                                            <>
+                                                <svg
+                                                    className="h-4 w-4 animate-spin text-white"
+                                                    viewBox="0 0 24 24"
+                                                    fill="none"
+                                                >
+                                                    <circle
+                                                        className="opacity-25"
+                                                        cx="12"
+                                                        cy="12"
+                                                        r="10"
+                                                        stroke="currentColor"
+                                                        strokeWidth="4"
+                                                    />
+                                                    <path
+                                                        className="opacity-75"
+                                                        fill="currentColor"
+                                                        d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+                                                    />
+                                                </svg>
+                                                <span>Memproses...</span>
+                                            </>
+                                        ) : (
+                                            "Pengkinian Sekarang"
+                                        )}
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                )}
+
                 {/* NEW USER POPUP - TABBED VERSION */}
                 {popup == "editUser" && (
                     <div
@@ -1163,7 +1904,7 @@ export default function EmployeeIndex({ auth, employees, filters = {} }) {
                                             />
                                         </div>
 
-                                        <div>
+                                        {/* <div>
                                             <DropdownString
                                                 label="Status Pernikahan"
                                                 list={[
@@ -1182,7 +1923,7 @@ export default function EmployeeIndex({ auth, employees, filters = {} }) {
                                                 errors={errors.marriage_status}
                                                 placeholder="Pilih Status Pernikahan"
                                             />
-                                        </div>
+                                        </div> */}
 
                                         <div className="sm:col-span-2">
                                             <label className="mb-1.5 block text-sm font-medium text-neutral-700">
@@ -1264,15 +2005,11 @@ export default function EmployeeIndex({ auth, employees, filters = {} }) {
                                                 ]}
                                                 data={data.hierarchy}
                                                 setData={(value) =>
-                                                    setData(
-                                                        "hierarchy",
-                                                        value,
-                                                    )
+                                                    setData("hierarchy", value)
                                                 }
                                                 errors={errors.hierarchy}
                                                 placeholder="Pilih Status Pernikahan"
                                             />
-                                            
                                         </div>
 
                                         <div>
@@ -1341,23 +2078,6 @@ export default function EmployeeIndex({ auth, employees, filters = {} }) {
                                                 onChange={(e) =>
                                                     setData(
                                                         "blockleave_status",
-                                                        e.target.value,
-                                                    )
-                                                }
-                                                className="h-11 w-full rounded-xl border-neutral-300 text-sm focus:border-[#484D91] focus:ring-[#484D91]"
-                                            />
-                                        </div>
-
-                                        <div>
-                                            <label className="mb-1.5 block text-sm font-medium text-neutral-700">
-                                                Kunjungan Ibadah
-                                            </label>
-                                            <input
-                                                type="text"
-                                                value={data.worship_visit}
-                                                onChange={(e) =>
-                                                    setData(
-                                                        "worship_visit",
                                                         e.target.value,
                                                     )
                                                 }
@@ -1489,4 +2209,4 @@ export default function EmployeeIndex({ auth, employees, filters = {} }) {
             </AuthenticatedLayout>
         </>
     );
-}
+}   

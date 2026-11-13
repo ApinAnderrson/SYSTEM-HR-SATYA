@@ -230,15 +230,15 @@ class PermissionRequestController extends Controller
                 $nextApprover->update([
                     'status' => 'pending'
                     ]);
-                    $notificationService->sendApprovalNotification($user, $permissionRequest->request_by);
                     $notificationService->sendPermissionNotification($nextApproverUser, $permissionRequest, $requestorUser->name);
             } else if($permissionApproval->stage === 'hrd'){
                 // dd($requestorUser,);
                 $permissionRequest->update([
                     'status' => 'approved'
                 ]);
-            
-            }
+            $notificationService->sendApprovalNotification($user, $permissionRequest->request_by);
+
+        }
 
             $permissionApproval->update([
                 'status' => 'approved',

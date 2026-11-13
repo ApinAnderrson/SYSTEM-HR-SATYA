@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Calendar;
 use App\Models\EmployeeApprovalHierarchy;
 use App\Models\EmployeeHierarchy;
 use App\Models\leave_types;
@@ -20,12 +21,16 @@ class LeaveRequestController extends Controller
 {
     public function create()
     {
+        $holidays = Calendar::where('category', 'Libur')->get();
+        // dd($holiday);
         return Inertia::render('MainMenu/Leave/LeaveRequest', [
             'employees' => User::query()
                 ->select('id', 'name', 'hierarchy', 'position_name', 'office')
                 ->where('name', '!=', 'admin')
                 ->where('is_active', true)
                 ->get(),
+
+            'holidays' => $holidays,
 
             'leaveTypes' => leave_types::query()
                 ->select('id', 'name')
@@ -50,9 +55,8 @@ class LeaveRequestController extends Controller
             'handover_notes' => ['nullable', 'string'],
         ]);
 
+        // (Opsional) $leaveType bisa digunakan jika nanti butuh validasi kuota cuti
         $leaveType = leave_types::where('id', $request->leave_type_id)->first();
-
-        // dd($leaveType->name);
 
         try {
             DB::transaction(function () use ($data, $notificationService) {
@@ -72,6 +76,9 @@ class LeaveRequestController extends Controller
                 // Direksi dan admin tidak melalui alur persetujuan.
                 $isAutoApproved = in_array($stage, ['direksi', 'admin'], true);
 
+                // FIX 1: Inisialisasi awal variabel $approvers agar aman digunakan di bawah
+                $approvers = collect();
+
                 if (!$isAutoApproved) {
                     $hierarchy = EmployeeApprovalHierarchy::query()
                         ->where(
@@ -83,8 +90,6 @@ class LeaveRequestController extends Controller
                             $employee->office
                         )
                         ->first();
-                    
-                    
 
                     if (!$hierarchy) {
                         throw ValidationException::withMessages([
@@ -93,6 +98,7 @@ class LeaveRequestController extends Controller
                     }
 
                     // Urutan kandidat mengikuti jabatan pengaju.
+                    // Pastikan di sini kolom database director_1, director_2, dll. tidak tertukar/ganda
                     $candidates = match ($stage) {
                         'staff', 'individu' => [
                             [
@@ -107,8 +113,9 @@ class LeaveRequestController extends Controller
                                 'id' => $hierarchy->director_1_user_id,
                                 'stage' => 'direksi',
                             ],
+                            // Periksa apakah baris ini harusnya director_2_user_id?
                             [
-                                'id' => $hierarchy->director_1_user_id,
+                                'id' => $hierarchy->director_2_user_id ?? $hierarchy->director_1_user_id,
                                 'stage' => 'direksi',
                             ],
                         ],
@@ -123,7 +130,7 @@ class LeaveRequestController extends Controller
                                 'stage' => 'direksi',
                             ],
                             [
-                                'id' => $hierarchy->director_1_user_id,
+                                'id' => $hierarchy->director_2_user_id ?? $hierarchy->director_1_user_id,
                                 'stage' => 'direksi',
                             ],
                         ],
@@ -134,11 +141,11 @@ class LeaveRequestController extends Controller
                                 'stage' => 'direksi',
                             ],
                             [
-                                'id' => $hierarchy->director_1_user_id,
+                                'id' => $hierarchy->director_2_user_id ?? $hierarchy->director_1_user_id,
                                 'stage' => 'direksi',
                             ],
                             [
-                                'id' => $hierarchy->director_1_user_id,
+                                'id' => $hierarchy->director_3_user_id ?? $hierarchy->director_1_user_id,
                                 'stage' => 'direksi',
                             ],
                         ],
@@ -163,14 +170,14 @@ class LeaveRequestController extends Controller
                         )
                         ->take(3)
                         ->values();
-                    
+
+                    // FIX 2: Sesuaikan pesan error dengan batas minimal angka count (< 3 berarti butuh 3)
                     if ($approvers->count() < 3) {
                         throw ValidationException::withMessages([
-                            'approval' => 'Diperlukan dua approver aktif yang berbeda.',
+                            'approval' => 'Diperlukan minimal 3 approver aktif yang berbeda.',
                         ]);
                     }
                 }
-                // dd($approverUser);
 
                 $leaveRequest = LeaveRequest::create([
                     'user_id' => $employee->id,
@@ -204,13 +211,10 @@ class LeaveRequestController extends Controller
                 if (!$isAutoApproved && $approvers->isNotEmpty()) {
                     $firstApproverId = $approvers->first()['id'];
                     $approverUser = User::find($firstApproverId);
-                    
+
                     $notificationService->sendLeaveRequestNotification($approverUser, $data, $employee);
                 }
             });
-
-
-
 
             return back()->with(
                 'success',
@@ -218,20 +222,17 @@ class LeaveRequestController extends Controller
             );
 
         } catch (ValidationException $e) {
-            // Pesan yang kita buat sendiri dikirim ke errors di Inertia.
             throw $e;
 
         } catch (Throwable $e) {
-            // Detail error hanya masuk ke log server.
+            // FIX 3: Tangani error umum dengan aman kembali ke form tanpa merusak aplikasi
             report($e);
 
-            return $e;
-
-            // return back()
-            //     ->withErrors([
-            //         'approval' => 'Pengajuan cuti gagal disimpan. Silakan coba lagi atau hubungi admin.',
-            //     ])
-            //     ->withInput();
+            return back()
+                ->withErrors([
+                    'approval' => 'Pengajuan cuti gagal disimpan. Terjadi kesalahan pada sistem.',
+                ])
+                ->withInput();
         }
     }
 }

@@ -1,9 +1,13 @@
 import AvatarDisplay from "@/Components/reusable/Avatar";
 import AuthenticatedLayout from "@/Layouts/AuthenticatedLayout";
 import { Head, router, usePage } from "@inertiajs/react";
+import axios from "axios";
 import { ArrowRight, Check } from "lucide-react";
 import React, { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+
+const inputClass =
+    "mt-2 w-full rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 text-sm text-neutral-900 outline-none transition placeholder:text-neutral-400 focus:border-[#484D91] focus:ring-4 focus:ring-[#484D91]/10";
 
 // Reusable date formatter
 const ID_DATE_FORMATTER = new Intl.DateTimeFormat("id-ID", {
@@ -123,6 +127,18 @@ const ACTION_CONFIG = {
         },
         reject: {
             url: (id) => `/penolakan-lembur/${encodeURIComponent(id)}`,
+            message: "Berhasil menolak lembur.",
+            error: "Gagal menolak lembur.",
+        },
+    },
+    quizRequest: {
+        approve: {
+            url: (id) => `/persetujuan-pengajuan-kuis/${encodeURIComponent(id)}`,
+            message: "Berhasil menyetujui lembur.",
+            error: "Gagal menyetujui lembur.",
+        },
+        reject: {
+            url: (id) => `/penolakan-pengajuan-kuis/${encodeURIComponent(id)}`,
             message: "Berhasil menolak lembur.",
             error: "Gagal menolak lembur.",
         },
@@ -635,6 +651,81 @@ const ApprovalCard = memo(function ApprovalCard({ item, isDireksi, onSelect }) {
             </div>
         );
     }
+    
+    if (item.dataType === "quizRequest") {
+        const req = item.quiz_request_id;
+        const emp = req?.user_id_details;
+        console.log(item, req, emp)
+        return (
+            <div
+                onClick={() => onSelect(item)}
+                className="cursor-pointer group w-full rounded-2xl border border-teal-200 bg-teal-50 p-5 text-left transition hover:border-teal-300 hover:shadow-md"
+            >
+                <div className="flex items-start justify-between gap-4">
+                    <div className="flex min-w-0 items-center gap-3">
+                        <AvatarDisplay
+                            employeeName={req?.username ?? "Karyawan"}
+                            className="h-11 w-11 shrink-0 text-sm"
+                        />
+                        <div className="min-w-0">
+                            <p className="truncate font-semibold capitalize text-slate-900">
+                                {req?.username ?? "Karyawan"}
+                            </p>
+                            <p className="mt-0.5 truncate text-xs capitalize text-slate-500">
+                                {"Guest"} ·{" "}
+                                {req?.requestor_user?.position_name ?? "—"}
+                            </p>
+                        </div>
+                    </div>
+                    <div className="flex gap-3 capitalize">
+                        {item.approver_id && isDireksi && (
+                            <Badge status={item.approver_id.name ?? ""} />
+                        )}
+                        <Badge status="Quiz" />
+                        <Badge status={item.status} />
+                    </div>
+                </div>
+
+                <div className="mt-5 rounded-xl border border-teal-100 bg-white/60 p-4">
+                    <div>
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-teal-500">
+                            Nama Quiz
+                        </p>
+                        <p className="mt-1 font-semibold text-slate-900">
+                            {req?.quiz_details?.title ?? "—"}
+                        </p>
+                    </div>
+                </div>
+
+                <div className="mt-4 flex items-center justify-between gap-3">
+                    <p className="text-xs text-slate-500">
+                        Diajukan{" "}
+                        <span className="font-medium text-slate-700">
+                            {formatDate(req?.created_at ?? item.created_at)}
+                        </span>
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={(e) =>
+                                handlePdfClick(
+                                    e,
+                                    "overtime-requests.pdf",
+                                    req?.id,
+                                )
+                            }
+                            className="inline-flex items-center rounded-lg border border-teal-200 bg-white px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
+                        >
+                            Export Data
+                        </button>
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-teal-600 px-3 py-2 text-sm font-semibold text-white">
+                            Lihat detail →
+                        </span>
+                    </div>
+                </div>
+            </div>
+        );
+    }
 
     return null;
 });
@@ -732,6 +823,11 @@ export default function LeaveApproval({ approvals, counts, filters }) {
     const currentStatus = filters?.status ?? "pending";
     const [selected, setSelected] = useState(null);
 
+    const [popup, setPopup]= useState('');
+
+    const [startDate, setStartDate] = useState('');
+    const [endDate, setEndDate] = useState('');
+
     // Items array comes directly from Laravel LengthAwarePaginator
     const items = approvals?.data ?? [];
     const pagination = {
@@ -810,6 +906,20 @@ export default function LeaveApproval({ approvals, counts, filters }) {
         return s !== "rejected" && s !== "approved";
     }, [selected]);
 
+    function submit(e) {
+        e.preventDefault();
+
+        const query = new URLSearchParams({
+            date_from: startDate,
+            date_end: endDate,
+        }).toString();
+
+        const url = `/data-pengajuan-karyawan?${query}`;
+
+        window.open(url, "_blank", "noopener,noreferrer");
+    }
+
+
     return (
         <AuthenticatedLayout>
             <Head title="Persetujuan Cuti" />
@@ -876,14 +986,26 @@ export default function LeaveApproval({ approvals, counts, filters }) {
                     {/* Request Tabs & Listing */}
                     <section className="bg-white w-full min-h-[120px] shadow-sm rounded-2xl pb-6">
                         <div className="flex flex-col gap-4 border-b border-slate-100 px-5 pt-5 sm:px-6 lg:flex-row lg:items-end lg:justify-between">
-                            <div>
-                                <h2 className="text-lg font-semibold">
-                                    Daftar pengajuan
-                                </h2>
-                                <p className="mt-1 text-sm text-slate-500">
-                                    Hanya pengajuan yang mencantumkan Anda
-                                    sebagai approver.
-                                </p>
+                            <div className="w-full">
+                                <div className="flex justify-between flex-row w-full items-end">
+                                    <div>
+                                        <h2 className="text-lg font-semibold">
+                                            Daftar pengajuan
+                                        </h2>
+                                        <p className="mt-1 text-sm text-slate-500">
+                                            Hanya pengajuan yang mencantumkan
+                                            Anda sebagai approver.
+                                        </p>
+                                    </div>
+                                    <button
+                                        onClick={() => setPopup("export")}
+                                        className="inline-flex min-h-11 h-fit items-center justify-center gap-2 rounded-lg border border-[#282B64] bg-[#282B64] px-8 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-[#282B64] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-[#282B64]"
+                                    >
+                                        {/* <Plu className="w-4 h-4" /> */}
+                                        Export
+                                    </button>
+                                </div>
+
                                 <div className="mt-5 flex gap-5 overflow-x-auto">
                                     {[
                                         [
@@ -1003,6 +1125,120 @@ export default function LeaveApproval({ approvals, counts, filters }) {
                     </section>
                 </div>
             </div>
+
+            {popup === "export" && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+                    onClick={(e) => e.target === e.currentTarget && onClose()}
+                >
+                    <div
+                        role="dialog"
+                        aria-modal="true"
+                        className="max-h-[85vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl sm:p-7"
+                    >
+                        <div className="flex items-start justify-between gap-4">
+                            <div>
+                                <p className="text-xs font-semibold uppercase tracking-widest text-brand-dark">
+                                    Export
+                                </p>
+                                <h2 className="mt-1 text-xl font-bold capitalize text-slate-900">
+                                    Export Data
+                                </h2>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setPopup("");
+                                    setEndDate("");
+                                    setStartDate("");
+                                }}
+                                aria-label="Close modal"
+                                className="rounded-lg px-2 text-2xl text-slate-400 hover:bg-slate-100"
+                            >
+                                ×
+                            </button>
+                        </div>
+                        <div className="">
+                            <div>
+                                <label className="text-xs font-medium text-neutral-700">
+                                    Tanggal Mulai
+                                </label>
+                                <div>
+                                    <input
+                                        required
+                                        type="date"
+                                        value={startDate}
+                                        onChange={(e) =>
+                                            setStartDate(e.target.value)
+                                        }
+                                        onFocus={(event) => {
+                                            try {
+                                                event.currentTarget.showPicker?.();
+                                            } catch (error) {
+                                                console.warn(
+                                                    "Date picker gagal dibuka",
+                                                    error,
+                                                );
+                                            }
+                                        }}
+                                        className={inputClass}
+                                    />
+                                </div>
+                            </div>
+                            <div>
+                                <label className="text-xs font-medium text-neutral-700">
+                                    Tanggal Akhir
+                                </label>
+                                <div>
+                                    <input
+                                        required
+                                        type="date"
+                                        value={endDate}
+                                        onChange={(e) =>
+                                            setEndDate(e.target.value)
+                                        }
+                                        onFocus={(event) => {
+                                            try {
+                                                event.currentTarget.showPicker?.();
+                                            } catch (error) {
+                                                console.warn(
+                                                    "Date picker gagal dibuka",
+                                                    error,
+                                                );
+                                            }
+                                        }}
+                                        className={inputClass}
+                                    />
+                                </div>
+                            </div>
+                        </div>
+                        {/* {canAction && ( */}
+                        <div className="mt-6 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-5">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setPopup("");
+                                    setEndDate("");
+                                    setStartDate("");
+                                }}
+                                className="rounded-xl border border-rose-200 px-4 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-50"
+                            >
+                                Batal
+                            </button>
+                            <button
+                                type="button"
+                                onClick={submit}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800"
+                            >
+                                Export
+                            </button>
+                        </div>
+                        {/* )} */}
+                    </div>
+                </div>
+            )}
 
             {/* Modals remain 100% compatible[cite: 1] */}
             <ModalShell
@@ -1307,6 +1543,53 @@ export default function LeaveApproval({ approvals, counts, filters }) {
                     </p>
                     <p className="mt-1 whitespace-pre-wrap text-sm leading-6">
                         {selected?.overtime_request?.task_description || "—"}
+                    </p>
+                </div>
+            </ModalShell>
+
+            <ModalShell
+                isOpen={selected?.dataType === "quizRequest"}
+                onClose={() => setSelected(null)}
+                category="Detail pengajuan partisipasi quiz"
+                title={selected?.quiz_request_id?.username ?? "Karyawan"}
+                subtitle={`Guest · ${selected?.quiz_request_id?.requestor_user?.position_name ?? "—"}`}
+                canAction={isActionable}
+                onApprove={() => handleAction("approve")}
+                onReject={() => handleAction("reject")}
+                approveLabel="Setujui partisipasi kuis"
+            >
+                <div className="grid gap-4 rounded-xl bg-slate-50 p-4 text-sm sm:grid-cols-2">
+                    <div className="col-span-2">
+                        <p className="text-xs text-slate-500">Topik Kuis</p>
+                        <p className="mt-1 font-semibold">
+                            {selected?.quiz_request_id?.quiz_details?.title}
+                        </p>
+                    </div>
+                    <div>
+                        <p className="text-xs text-slate-500">
+                            Tanggal pengajuan
+                        </p>
+                        <p className="mt-1 font-semibold">
+                            {formatDate(
+                                selected?.overtime_request?.created_at ??
+                                    selected?.created_at,
+                            )}
+                        </p>
+                    </div>
+                    <div>
+                        <p className="text-xs text-slate-500">Status</p>
+                        <div className="mt-1">
+                            <Badge status={selected?.status} />
+                        </div>
+                    </div>
+                </div>
+                <div>
+                    <p className="text-xs font-medium text-slate-500">
+                        Deskripsi kuis
+                    </p>
+                    <p className="mt-1 whitespace-pre-wrap text-sm leading-6">
+                        {selected?.quiz_request_id?.quiz_details?.description ||
+                            "—"}
                     </p>
                 </div>
             </ModalShell>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Nominative;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -59,8 +60,6 @@ class EmployeeController extends Controller
             'position_name' => 'required',
             'division' => 'required',
             'address' => 'required',
-            'marriage_status' => 'required',
-            'worship_visit' => 'required',
             'birth_date' => 'required',
             'date_of_entry' => 'required',
             'remaining_annual_leave' => 'required',
@@ -82,8 +81,6 @@ class EmployeeController extends Controller
             'position_name' => $request['position_name'],
             'division' => $request['division'],
             'address' => $request['address'],
-            'marriage_status' => $request['marriage_status'],
-            'worship_visit' => $request['worship_visit'],
             'birth_date' => $request['birth_date'],
             'date_of_entry' => $request['date_of_entry'],
             'remaining_annual_leave' => $request['remaining_annual_leave'],
@@ -93,10 +90,10 @@ class EmployeeController extends Controller
             'num_tlp' => $request['num_tlp'],
         ]);
     }
-    public function update(Request $request, $id){
-        // dd($request);    
+    public function update(Request $request, $id)
+    {
         $request->validate([
-            'nik' => 'required',
+            'nik' => 'required|unique:users,nik,' . $id, // Menghindari error Unique Constraint jika NIK tidak diubah
             'name' => 'required',
             'religion' => 'required',
             'gender' => 'required',
@@ -105,8 +102,6 @@ class EmployeeController extends Controller
             'position_name' => 'required',
             'division' => 'required',
             'address' => 'required',
-            'marriage_status' => 'required',
-            'worship_visit' => 'required',
             'birth_date' => 'required',
             'date_of_entry' => 'required',
             'remaining_annual_leave' => 'required',
@@ -115,53 +110,37 @@ class EmployeeController extends Controller
             'num_tlp' => 'required',
         ]);
 
-        $user = user::where('id', $id)->firstOrFail();
+        // 1. Cari user berdasarkan ID
+        $user = User::where('id', $id)->firstOrFail();
 
-        if($request->password != ''){
-            User::create([
-                'nik' => $request['nik'],
-                'is_active' => 1,
-                'name' => $request['name'],
-                'religion' => $request['religion'],
-                'gender' => $request['gender'],
-                'office' => $request['office'],
-                'hierarchy' => $request['hierarchy'],
-                'position_name' => $request['position_name'],
-                'division' => $request['division'],
-                'address' => $request['address'],
-                'marriage_status' => $request['marriage_status'],
-                'worship_visit' => $request['worship_visit'],
-                'birth_date' => $request['birth_date'],
-                'date_of_entry' => $request['date_of_entry'],
-                'remaining_annual_leave' => $request['remaining_annual_leave'],
-                'blockleave_status' => $request['blockleave_status'],
-                'password' => Hash::make($request['password']),
-                'signature_link' => $request['signature_link'],
-                'num_tlp' => $request['num_tlp'],
-            ]);
+        // 2. Siapkan data yang akan di-update
+        $updateData = [
+            'nik' => $request->nik,
+            'is_active' => 1,
+            'name' => $request->name,
+            'religion' => $request->religion,
+            'gender' => $request->gender,
+            'office' => $request->office,
+            'hierarchy' => $request->hierarchy,
+            'position_name' => $request->position_name,
+            'division' => $request->division,
+            'address' => $request->address,
+            'birth_date' => $request->birth_date,
+            'date_of_entry' => $request->date_of_entry,
+            'remaining_annual_leave' => $request->remaining_annual_leave,
+            'blockleave_status' => $request->blockleave_status,
+            'signature_link' => $request->signature_link,
+            'num_tlp' => $request->num_tlp,
+        ];
+
+        // 3. Jika password diisi, masukkan ke array update
+        if ($request->filled('password')) {
+            $updateData['password'] = Hash::make($request->password);
         }
 
-        // dd($request);
-        User::create([
-            'nik' => $request['nik'],
-            'is_active' => 1,
-            'name' => $request['name'],
-            'religion' => $request['religion'],
-            'gender' => $request['gender'],
-            'office' => $request['office'],
-            'hierarchy' => $request['hierarchy'],
-            'position_name' => $request['position_name'],
-            'division' => $request['division'],
-            'address' => $request['address'],
-            'marriage_status' => $request['marriage_status'],
-            'worship_visit' => $request['worship_visit'],
-            'birth_date' => $request['birth_date'],
-            'date_of_entry' => $request['date_of_entry'],
-            'remaining_annual_leave' => $request['remaining_annual_leave'],
-            'blockleave_status' => $request['blockleave_status'],
-            'password' => Hash::make($request['password']),
-            'signature_link' => $request['signature_link'],
-            'num_tlp' => $request['num_tlp'],
-        ]);
+        // 4. Lakukan update pada instance $user
+        $user->update($updateData);
+
+        return redirect()->back()->with('success', 'Data user berhasil diperbarui!');
     }
 }

@@ -206,7 +206,7 @@ const HistoryModal = memo(function HistoryModal({ selected, onClose }) {
             <div
                 role="dialog"
                 aria-modal="true"
-                className="max-h-[85vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl sm:p-7"
+                className="max-h-[55vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl sm:p-7"
             >
                 <div className="flex items-start justify-between gap-4">
                     <div>

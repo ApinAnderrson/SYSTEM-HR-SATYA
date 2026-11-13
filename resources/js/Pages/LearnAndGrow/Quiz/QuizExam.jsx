@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
-export default function QuizExamTemplate({ auth, quiz, quizQuestion, questionOption }) {
+export default function QuizExamTemplate({ auth, quiz, quizQuestion, questionOption, quizRequest }) {
 
     const [timeLeft, setTimeLeft] = useState(0)
     const [selectedAnswers, setSelectedAnswers] = useState({})
@@ -76,7 +76,7 @@ export default function QuizExamTemplate({ auth, quiz, quizQuestion, questionOpt
                 route("quizzes.submit", quiz.id),
                 {
                     selectedAnswers,
-                    username
+                    quizRequestId: quizRequest.id,
                 },
                 {
                     onSuccess: () => {
@@ -98,7 +98,7 @@ export default function QuizExamTemplate({ auth, quiz, quizQuestion, questionOpt
             setPopup('')
             setTimeLeft((quiz.quiz_time || 10) * 60);
             router.post(route('quizzes.entry', { id: quiz.id }), {
-                username: username
+                username: quizRequest.username
             })
         } else {
             if (document.exitFullscreen) {
@@ -388,12 +388,10 @@ export default function QuizExamTemplate({ auth, quiz, quizQuestion, questionOpt
                                     <input
                                         type="text"
                                         required
-                                        value={username}
-                                        onChange={(e) =>
-                                            setUsername(e.target.value)
-                                        }
+                                        value={quizRequest.username}
+                                        disabled
                                         placeholder="Nama lengkap karyawan..."
-                                        className="h-12 w-full rounded-2xl border border-neutral-200 bg-neutral-50/50 px-4 text-sm text-neutral-900 transition focus:border-[#282B64] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#282B64]/10"
+                                        className="h-12 w-full cursor-not-allowed rounded-2xl border border-neutral-200 bg-neutral-50/50 px-4 text-sm text-neutral-900 transition focus:border-[#282B64] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#282B64]/10"
                                     />
                                 </div>
 
@@ -408,10 +406,10 @@ export default function QuizExamTemplate({ auth, quiz, quizQuestion, questionOpt
                                     <button
                                         type="button"
                                         onClick={() => {
-                                            if (!username.trim()) return;
+                                            // if (!username.trim()) return;
                                             setActiveTab("startExam");
                                         }}
-                                        disabled={!username.trim()}
+                                        // disabled={!username.trim()}
                                         className="flex-1 rounded-2xl bg-[#282B64] py-3 text-center text-sm font-semibold text-white shadow-lg shadow-[#282B64]/20 transition hover:bg-[#282B64]/90 disabled:cursor-not-allowed disabled:opacity-50"
                                     >
                                         Lanjut

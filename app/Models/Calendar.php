@@ -11,14 +11,18 @@ class Calendar extends Model
 
     protected $fillable = [
         'title',
+        'group_id',
         'category',
         'date',
-        'start_date',
+        'start_time',
         'description',
         'created_by',
     ];
 
     public function createdUser (){
         return $this->belongsTo(User::class, 'created_by');
+    }
+    public function group(){
+        return $this->belongsTo(CalendarGroupEvent::class, 'group_id');
     }
 }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureProfileIsComplete;
 use App\Http\Middleware\EnsureUserHasHierarchy;
 use App\Http\Middleware\EnsureUserHasPosition;
 use Illuminate\Foundation\Application;
@@ -21,6 +22,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'hierarchy' => EnsureUserHasHierarchy::class,
             'position' => EnsureUserHasPosition::class,
+            'profile.complete' => EnsureProfileIsComplete::class,
+            'sheets.auth' => \App\Http\Middleware\VerifyGoogleSheetsAccess::class,
         ]);
 
         //

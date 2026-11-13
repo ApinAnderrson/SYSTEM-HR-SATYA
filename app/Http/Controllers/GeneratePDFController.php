@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\LeaveApproval;
 use App\Models\LeaveRequest;
+use App\Models\Nominative;
 use App\Models\Overtime;
 use App\Models\OvertimeApproval;
 use App\Models\PermissionApproval;
@@ -93,6 +94,16 @@ class GeneratePDFController extends Controller
         ])
             ->format('a4')
             ->name('permission-request-' . '.pdf');
+    }
+
+    public function nominative($id){
+        $nominative = Nominative::where('user_id', $id)->first();
+        return Pdf::view('pdfs.Nominative', [
+            'nominative' => $nominative,
+        ])
+            ->paperSize(210, 297, 'mm') // A4 size
+            ->landscape()
+            ->margins(10, 10, 10, 10);
     }
 
     function signatureUrl($url){

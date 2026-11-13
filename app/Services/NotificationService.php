@@ -4,11 +4,14 @@ namespace App\Services;
 
 use App\Models\User;
 use App\Models\LeaveRequest;
+use App\Notifications\NominativeUpdateNotification;
 use App\Notifications\NotificationApprove;
 use App\Notifications\NotificationPermissionRequest;
+use App\Notifications\NotificationQuizRequest;
 use App\Notifications\NotificationReject;
 use App\Notifications\NotificationPendingApproval;
 use App\Notifications\LeaveRequest as LeaveRequestNotification;
+use App\Notifications\NotificationH3HolidayReminder;
 use App\Notifications\NotificationMutationAdjustment;
 
 class NotificationService
@@ -74,6 +77,51 @@ class NotificationService
                 targetOfChange: $targetOfChange,
                 approvalUrl: 'http://192.176.111.16/persetujuan-cuti'
             ));
+        }
+    }
+    
+    public function sendQuizRequestNotification($username, $quizTitle, $approver){
+        // $approver = User::where('is_active', 1)->where('position_name', 'Kepatuhan')->first();
+        if ($approver) {
+            $approver->notify(new NotificationQuizRequest(
+                username: $username,
+                quizTitle: $quizTitle,
+                approver: $approver->name,
+                approvalUrl: 'http://192.176.111.16/persetujuan-cuti'
+            ));
+        }
+    }
+    public function sendQuizApprovalNotification($approver, $request_by, $firstApproverId, string $type = 'partisipasi quiz'): void
+    {
+        $firstApprover = User::where('id', $firstApproverId)->first();
+        if ($firstApprover) {
+                $firstApprover->notify(new NotificationApprove(
+                    approverName: $approver->name,
+                    approverPosition: $approver->position_name,
+                    employeeName: $request_by,
+                    type: $type,
+                ));
+            }
+    }
+    public function sendH3HolidayNotification($recipientId, $holiday): void
+    {
+        $recipientUser = User::where('id', $recipientId)->first();
+        if ($recipientUser) {
+                $recipientUser->notify(new NotificationH3HolidayReminder(
+                    recipientName: $recipientUser->name,
+                    holidayTitle: $holiday->title,
+                    holidayCategory: $holiday->category,
+                    holidayDate: $holiday->date,
+                    description: $holiday->description, 
+                ));
+            }
+    }
+
+    // app/Services/NotificationService.php
+    public function sendNominativeUpdateNotification($user, $targetDate)
+    {
+        if($user) {
+            $user->notify(new NominativeUpdateNotification($targetDate));
         }
     }
 }

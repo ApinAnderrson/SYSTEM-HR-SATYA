@@ -25,8 +25,6 @@ return new class extends Migration
             $table->string('division', 100);
             // $table->unsignedTinyInteger('level_position'); //*
             $table->text('address');
-            $table->string('marriage_status', 30);
-            $table->string('worship_visit', 30); 
             $table->string('birth_date',);
             $table->string('date_of_entry');
             $table->smallInteger('remaining_annual_leave');

@@ -24,6 +24,7 @@ export default function LearnAndGrowCard({ resource }) {
     const isVideo = resource.type === "video";
 
     const getYoutubeId = (url = "") => {
+        console.log(url)
         const match = url.match(
             /(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([^&?/]+)/,
         );
@@ -33,8 +34,22 @@ export default function LearnAndGrowCard({ resource }) {
     const fullUrl = `https://www.youtube.com/embed/${getYoutubeId(resource.url)}?playlist=${getYoutubeId(resource.url)}&loop=1`;
 
     const getGoogleDriveId = (url = "") => {
+        console.log("URL:", url);
+
+        // Lakukan pencocokan regex
         const match = url.match(/\/d\/([^/]+)|[?&]id=([^&]+)/);
-        return match?.[1] || match?.[2] || null;
+
+        // Cek apakah match null (tidak ada yang cocok)
+        if (!match) {
+            console.log("ID Google Drive tidak ditemukan / URL tidak valid");
+            return null;
+        }
+
+        // Ambil indeks ke-1 atau ke-2 dengan aman
+        const fileId = match[1] ?? match[2] ?? null;
+        console.log("File ID:", fileId);
+
+        return fileId;
     };
 
     const driveId = getGoogleDriveId(resource.url);

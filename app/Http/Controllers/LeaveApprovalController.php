@@ -8,6 +8,8 @@ use App\Models\Overtime;
 use App\Models\OvertimeApproval;
 use App\Models\PermissionApproval;
 use App\Models\PermissionRequest;
+use App\Models\QuizApproval;
+use App\Models\QuizRequest;
 use App\Models\RebalanceHierarchy;
 use App\Models\RebalanceLeave;
 use App\Models\User;
@@ -72,7 +74,8 @@ class LeaveApprovalController extends Controller
                 $scopeQuery(RebalanceLeave::class, 'approved_by')->where('status', $st)->count() +
                 $scopeQuery(RebalanceHierarchy::class, 'approve_by')->where('status', $st)->count() +
                 $scopeQuery(PermissionApproval::class, 'approved_id')->where('status', $st)->count() +
-                $scopeQuery(OvertimeApproval::class, 'approver_id')->where('status', $st)->count();
+                $scopeQuery(OvertimeApproval::class, 'approver_id')->where('status', $st)->count() +
+                $scopeQuery(QuizApproval::class, 'approver_id')->where('status', $st)->count();
         }
 
         // 3. Fetch ONLY the requested status records
@@ -128,7 +131,17 @@ class LeaveApprovalController extends Controller
                 $item->dataType = 'overtime';
                 return $item;
             });
-
+        
+        $quiz = $scopeQuery(QuizApproval::class, 'approver_id', [
+            'quizRequestId.QuizDetails',
+            'quizRequestId.RequestorUser:id,position_name',
+            'userIdDetails',
+        ])->where('status', $status)->latest('created_at')->get()
+            ->map(function ($item) {
+                $item->dataType = 'quizRequest';
+                return $item;
+            });
+        // dd($quiz);
         // 4. Combine and sort all types together by created_at DESC
         $merged = collect()
             ->concat($leaves)
@@ -136,6 +149,7 @@ class LeaveApprovalController extends Controller
             ->concat($hierarchies)
             ->concat($permissions)
             ->concat($overtimes)
+            ->concat($quiz)
             ->sortByDesc(function ($item) {
                 // Pick created_at from request or approval entry
                 return $item->created_at?->timestamp ?? 0;

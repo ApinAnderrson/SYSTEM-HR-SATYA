@@ -32,4 +32,5 @@ class RebalanceLeave extends Model
     public function adjustmentUserData(){
         return $this->belongsTo(User::class, 'adjustment_user');
     }
+
 }

@@ -8,7 +8,7 @@ import {
     Plus,
     Clock3,
 } from "lucide-react";
-import { usePage } from "@inertiajs/react";
+import { router, usePage } from "@inertiajs/react";
 
 const DAYS_OF_WEEK = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
 const MONTH_NAMES = [
@@ -29,14 +29,21 @@ const MONTH_NAMES = [
 export const MonthCalendar = ({
         setIsModalOpen,
         setSelectedDate,
-        setSelectedEvent,
-        events = []
+        // setSelectedEvent,
+        events = [],
+        leaves = [],
+        employeeBirthdays = [],
+        permissions = [],
+        setPage,
     }) => {
     const user = usePage().props.auth?.user;
     const today = new Date();
     const [currentYear, setCurrentYear] = useState(() => today.getFullYear());
     const [currentMonth, setCurrentMonth] = useState(() => today.getMonth());
     const [accessable, setAccessable] = useState(false)
+    const monthlyLeave = leaves.filter((e) => (e.start_date).split('-')[1] == currentMonth + 1)
+    const monthlyBirthday = employeeBirthdays.filter((e) => (e.birth_date)?.split('-')[1] == currentMonth + 1)
+    const monthlyPermission = permissions.filter((e) => (e.permission_date_from)?.split('-')[1] == currentMonth + 1)
 
     useEffect(() => {
         if(user.position_name === 'HRD' || user.position_name === 'Admin'){
@@ -44,26 +51,55 @@ export const MonthCalendar = ({
         }
     }, [user, accessable])
 
+    // console.log(permissions, monthlyPermission, currentMonth + 1);
+
     const monthOptions = useMemo(
         () => MONTH_NAMES.map((name, index) => ({ name, value: `${index}` })),
         [],
     );
 
+    // console.log(currentYear)
+
     const handlePrevMonth = () => {
         if (currentMonth === 0) {
-            setCurrentMonth(11);
-            setCurrentYear((y) => y - 1);
+            const prevMonth = 11;
+            const prevYear = currentYear - 1;
+            
+            setCurrentMonth(prevMonth);
+            setCurrentYear(prevYear);
+
+            router.get(route('calendar.index'), {
+                month: prevMonth,
+                year: prevYear,
+            }, {
+                preserveState:true,
+                preserveScroll:true
+            })
         } else {
+            const prevMonth = currentMonth - 1
             setCurrentMonth((m) => m - 1);
         }
     };
 
     const handleNextMonth = () => {
         if (currentMonth === 11) {
-            setCurrentMonth(0);
-            setCurrentYear((y) => y + 1);
+
+            const nextMonth = 0;
+            const nextYear = currentYear + 1;
+
+            setCurrentMonth(nextMonth);
+            setCurrentYear(nextYear);
+
+            router.get(route('calendar.index'), {
+                month: nextMonth,
+                year: nextYear
+            }, {
+                preserveState: true,
+                preserveScroll:true,
+            })
         } else {
-            setCurrentMonth((m) => m + 1);
+            const nextMonth = currentMonth + 1;
+            setCurrentMonth(nextMonth);
         }
     };
 
@@ -80,7 +116,7 @@ export const MonthCalendar = ({
         const formattedDay = String(day).padStart(2,'0')
         setIsModalOpen(true);
         setSelectedDate(`${yr}-${formattedMonth}-${formattedDay}`)
-        setSelectedEvent('')
+        // setSelectedEvent('')
         // console.log(day,month.length(),yr)
         // onClick(day, month, yr);
     };
@@ -141,6 +177,19 @@ export const MonthCalendar = ({
         return days;
     }, [currentYear, currentMonth]);
 
+    function getShortName(usn) {
+        const words = usn?.trim().split(/\s+/).filter(Boolean) || [];
+        if (words.length === 0) return "User";
+        if (words.length === 1) return words[0];
+
+        const initials = words
+            .slice(1)
+            .map((word) => word[0].toUpperCase())
+            .join(" ");
+
+        return `${words[0]} ${initials}`;
+    }
+
     return (
         <div className="space-y-6">
             {/* Brand Hero Banner */}
@@ -165,18 +214,28 @@ export const MonthCalendar = ({
                         </div>
                     </div>
 
-                    {/* Quick Date Display */}
-                    <div className="flex w-fit items-center gap-3 rounded-2xl border border-white/10 bg-white/10 px-4 py-2.5 backdrop-blur">
-                        <Clock3 className="h-5 w-5 text-[#F0C653]" />
-                        <div>
-                            <p className="text-[11px] text-white/65">
-                                Hari ini
-                            </p>
-                            <p className="text-xs font-semibold sm:text-sm">
-                                {today.getDate()}{" "}
-                                {MONTH_NAMES[today.getMonth()]}{" "}
-                                {today.getFullYear()}
-                            </p>
+                    <div className="flex items-end gap-5 ">
+                        <button
+                            onClick={setPage}
+                            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-white/15 focus:outline-none focus:ring-2 focus:ring-[#F0C653] focus:ring-offset-2 focus:ring-offset-[#282B64]"
+                        >
+                            <Plus className="w-4 h-4" />
+                            Add Group
+                        </button>
+
+                        {/* Quick Date Display */}
+                        <div className="flex w-fit items-center gap-3 rounded-2xl border border-white/10 bg-white/10 px-4 py-2.5 backdrop-blur">
+                            <Clock3 className="h-5 w-5 text-[#F0C653]" />
+                            <div>
+                                <p className="text-[11px] text-white/65">
+                                    Hari ini
+                                </p>
+                                <p className="text-xs font-semibold sm:text-sm">
+                                    {today.getDate()}{" "}
+                                    {MONTH_NAMES[today.getMonth()]}{" "}
+                                    {today.getFullYear()}
+                                </p>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -273,16 +332,63 @@ export const MonthCalendar = ({
                             today.getMonth() === item.month &&
                             today.getDate() === item.day;
 
-                        const cellDataStr = `${item.year}-${String(item.month + 1).padStart(2,'0')}-${String(item.day).padStart(2,"0")}`;
+                        const cellDataStr = `${item.year}-${String(item.month + 1).padStart(2, "0")}-${String(item.day).padStart(2, "0")}`;
 
-                        const haveEvent =
-                            events.filter((e) => {
-                                if(!e || !e.date) return ;
+                        const haveEvent = events.filter((e) => {
+                            if (!e || !e.date) return;
 
-                                return e.date === cellDataStr; 
-                            })
+                            return e.date === cellDataStr;
+                        });
 
-                            console.log(haveEvent);
+                        // console.log(permissions);
+
+                        const targetTime = new Date(cellDataStr);
+                        const matchedRange = monthlyLeave.filter((range) => {
+                            if (!range) return;
+                            const startTime = new Date(
+                                range.start_date,
+                            ).getTime();
+                            const returnWork = new Date(
+                                range.return_to_work_date,
+                            ).getTime();
+                            return (
+                                targetTime >= startTime &&
+                                targetTime < returnWork
+                            );
+                        });
+
+                        const haveBirthday = monthlyBirthday.filter((e) => {
+                            const [year, month, day] = e.birth_date.split("-");
+                            if (!e || !e.birth_date) return;
+                            // console.log(month,day,year);
+                            if (month == item.month + 1 && day == item.day) {
+                                // console.l
+                                return e;
+                            }
+                            return;
+                        });
+
+                        const havePermissions = monthlyPermission.filter(
+                            (range) => {
+                                if (!range) return;
+                                // console.log(range)
+                                const startTime = new Date(
+                                    range.permission_date_from,
+                                ).getTime();
+                                const returnWork = new Date(
+                                    range.permission_date_to,
+                                ).getTime();
+                                return (
+                                    targetTime >= startTime &&
+                                    targetTime < returnWork
+                                );
+                            },
+                        );
+
+                        console.log(havePermissions);
+                        // const haveLeave = monthlyLeave.filter((e) => {
+                        // if()
+                        // })
 
                         return (
                             <div
@@ -352,7 +458,8 @@ export const MonthCalendar = ({
                                                             </span>
                                                         </div>
                                                     )}
-                                                    {e.category === "Birthday" && (
+                                                    {e.category ===
+                                                        "Birthday" && (
                                                         <div className="bg-amber-100 px-1.5 py-0.5 flex items-center gap-2 rounded-full">
                                                             <div className="bg-amber-400 w-2 h-2 rounded-full"></div>
                                                             <span className="inline-block rounded-md text-[10px] font-semibold text-amber-900">
@@ -364,14 +471,67 @@ export const MonthCalendar = ({
                                             ))}
                                         </div>
                                     )}
+                                    {matchedRange?.length > 0 && (
+                                        <div className="mt-1 space-y-1">
+                                            {matchedRange.map((e) => (
+                                                <div key={e.id}>
+                                                    <div className="bg-pink-200 px-1.5 py-0.5 flex items-center gap-2 rounded-full">
+                                                        <div className="bg-pink-500 w-2 h-2 rounded-full"></div>
+                                                        <span className="inline-block rounded-md text-[10px] font-semibold capitalize text-pink-900">
+                                                            {getShortName(
+                                                                e
+                                                                    .user_leave_request
+                                                                    .name,
+                                                            )}{" "}
+                                                            ● Cuti
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                    {haveBirthday?.length > 0 && (
+                                        <div className="mt-1 space-y-1">
+                                            {haveBirthday.map((e) => (
+                                                <div key={e.id}>
+                                                    <div className="bg-amber-100 px-1.5 py-0.5 flex items-center gap-2 rounded-full">
+                                                        <div className="bg-amber-400 w-2 h-2 rounded-full"></div>
+                                                        <span className="inline-block rounded-md text-[10px] font-semibold capitalize text-amber-900">
+                                                            {getShortName(
+                                                                e.name,
+                                                            )}{" "}
+                                                            ● Birthday
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                    {havePermissions?.length > 0 && (
+                                        <div className="mt-1 space-y-1">
+                                            {havePermissions.map((e) => (
+                                                <div key={e.id}>
+                                                    <div className="bg-indigo-100 px-1.5 py-0.5 flex items-center gap-2 rounded-full">
+                                                        <div className="bg-indigo-400 w-2 h-2 rounded-full"></div>
+                                                        <span className="inline-block rounded-md text-[10px] font-semibold capitalize text-indigo-900">
+                                                            {getShortName(
+                                                                e
+                                                                    .user_permission_request
+                                                                    .name,
+                                                            )}{" "}
+                                                            ● Izin/Sakit
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                         );
                     })}
                 </div>
             </div>
-
-            
         </div>
     );
 };

@@ -85,7 +85,7 @@ const rawNavigation = [
         label: "Riwayat",
         href: "/riwayat",
         icon: History,
-        allowedHierarchies: ["Direksi", "Kepala Bagian", "Manajer", "Admin"],
+        allowedHierarchies: ["Direksi", "Kepala Bagian", "Manajer", "Admin", "Staff"],
     },
     {
         label: "Mutasi Saldo Cuti",
@@ -130,6 +130,7 @@ const rawLearnAndGrow = [
         href: "/kuis",
         icon: ClipboardListIcon,
         allowedPositions: ["Guest", "Admin"],
+        allowedHierarchies: ["Guest"],
     },
     {
         label: "Kumpulan Kuis",
@@ -676,7 +677,7 @@ export default function AuthenticatedLayout({ header, children }) {
                     </div>
 
                     <div className="flex items-center gap-1.5 sm:gap-2">
-                        {/* <button
+                        <button
                             type="button"
                             className="relative grid h-10 w-10 place-items-center rounded-xl text-neutral-500 transition hover:bg-neutral-100 bg-neutral-100 hover:text-neutral-900"
                             aria-label="Notifikasi"
@@ -685,7 +686,7 @@ export default function AuthenticatedLayout({ header, children }) {
                             <span className="absolute right-2.5 top-2 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white" />
                         </button>
 
-                        <button
+                        {/* <button
                             type="button"
                             className="hidden h-10 w-10 place-items-center rounded-xl text-neutral-500 transition hover:bg-neutral-100 bg-neutral-100 hover:text-neutral-900 sm:grid"
                             aria-label="Pesan masuk"

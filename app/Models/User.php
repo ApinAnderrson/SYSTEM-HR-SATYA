@@ -30,15 +30,16 @@ class User extends Authenticatable
         'position_name',
         'division',
         'address',
-        'marriage_status',
-        'worship_visit',
         'birth_date',
         'date_of_entry',
         'remaining_annual_leave',
         'blockleave_status',
         'password',
         'signature_link',
-        'num_tlp'
+        'num_tlp',
+        'email',
+        "update_nominative",
+        "update_nominative_at"
     ];
 
     /**
@@ -62,5 +63,43 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    public function hasCompletedProfile(): bool 
+    {
+        $requiredFields = [
+            'nik',
+            'is_active',
+            'name',
+            'religion',
+            'gender',
+            'office',
+            'hierarchy',
+            'position_name',
+            'division',
+            'address',
+            'birth_date',
+            'date_of_entry',
+            // 'remaining_annual_leave',
+            // 'blockleave_status',
+            'password',
+            'signature_link',
+            'num_tlp',
+            // "update_nominative",
+        ];
+
+        foreach ($requiredFields as $field) {
+            // Jika salah satu saja kosong, berarti belum lengkap
+            if (empty($this->$field)) {
+                return false;
+            }
+        }
+
+        if($this->update_nominative === 0){
+            return false;
+        }
+        
+
+        return true;
     }
 }

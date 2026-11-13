@@ -11,8 +11,10 @@ import {
     AlertTriangle,
     ArrowLeft,
     CheckSquare,
+    Info,
+    FileText,
 } from "lucide-react";
-import { DropdownString } from "../reusable/Dropdown";
+import { DropdownGroup, DropdownString } from "../reusable/Dropdown";
 
 const inputClass =
     "mt-2 w-full rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 text-sm text-neutral-900 outline-none transition placeholder:text-neutral-400 focus:border-[#484D91] focus:ring-4 focus:ring-[#484D91]/10";
@@ -25,6 +27,7 @@ export const EventModal = ({
     onCreate,
     onEdit,
     onDelete, // Menerima array ID: (selectedIds) => { ... }
+    groupEvents,
 }) => {
     const [activeTab, setActiveTab] = useState("create"); // 'create' | 'edit' | 'delete'
     
@@ -39,6 +42,8 @@ export const EventModal = ({
         title: "",
         date: "",
         start_time: "",
+        category: "",
+        group: "",
         description: "",
     });
 
@@ -53,6 +58,7 @@ export const EventModal = ({
         date: initialDate,
         start_time: "09:00",
         category: "Libur",
+        group: "",
         description: "",
     });
 
@@ -64,9 +70,10 @@ export const EventModal = ({
                 date: initialDate || "",
                 start_time: "09:00",
                 category: "Libur",
+                group: "",
                 description: "",
             });
-            setActiveTab("create");
+            setActiveTab("details");
             setIsEditingForm(false);
             setSelectedEventIdToEdit("");
             setSelectedIdsToDelete([]);
@@ -85,6 +92,7 @@ export const EventModal = ({
                 date: initialDate,
                 start_time: "09:00",
                 category: "Libur",
+                group: "",
                 description: "",
             });
 
@@ -109,6 +117,7 @@ export const EventModal = ({
                 title: targetEvent.title || "",
                 date: targetEvent.date || initialDate,
                 category: targetEvent.category || "",
+                group: targetEvent.group || "",
                 start_time: targetEvent.start_time || "09:00",
                 description: targetEvent.description || "",
             });
@@ -121,10 +130,12 @@ export const EventModal = ({
 
         const resetAndClose = () => {
             setCreateData({
+                id: "",
                 title: "",
-                date: initialDate,
-                start_time: "09:00",
-                category: "Libur",
+                date: "",
+                group: "",
+                category: "",
+                start_time: "",
                 description: "",
             });
 
@@ -138,12 +149,15 @@ export const EventModal = ({
 
     // --- HANDLER DELETE ---
     const toggleSelectDelete = (id) => {
+        console.log(id);
         setSelectedIdsToDelete((prev) =>
             prev.includes(id)
                 ? prev.filter((item) => item !== id)
                 : [...prev, id],
         );
     };
+
+    // console.log(selectedIdsToDelete);
 
     const handleSelectAllDelete = () => {
         if (selectedIdsToDelete.length === events.length) {
@@ -159,6 +173,8 @@ export const EventModal = ({
         if (onDelete) onDelete(selectedIdsToDelete);
         onClose();
     };
+
+    console.log(editFormData);
 
     <form onSubmit={handleCreateSubmit} className="space-y-4">
         <div>
@@ -324,7 +340,19 @@ export const EventModal = ({
                 {/* Tab Segmen Navigasi (Sembunyikan saat sedang di form edit mendalam) */}
                 {!isEditingForm && (
                     <div className="border-b border-neutral-100 shrink-0 bg-neutral-50/70 p-2">
-                        <div className="grid grid-cols-3 gap-1 rounded-xl bg-neutral-200/60 p-1">
+                        <div className="grid grid-cols-4 gap-1 rounded-xl bg-neutral-200/60 p-1">
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab("details")}
+                                className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${
+                                    activeTab === "details"
+                                        ? "bg-white text-[#484D91] shadow-xs"
+                                        : "text-neutral-600 hover:text-neutral-900"
+                                }`}
+                            >
+                                <Info className="h-3.5 w-3.5" />
+                                <span>Details</span>
+                            </button>
                             <button
                                 type="button"
                                 onClick={() => setActiveTab("create")}
@@ -370,6 +398,133 @@ export const EventModal = ({
                 {/* Konten Segmen */}
                 <div className="p-6 flex-1 min-h-0 overflow-auto">
                     {/* ==================== 1. SEGMEN CREATE ==================== */}
+                    {activeTab === "details" && (
+                        <div className="space-y-4">
+                            {events.length === 0 ? (
+                                <div className="rounded-xl border border-dashed border-neutral-200 p-6 text-center text-xs text-neutral-400">
+                                    Tidak ada agenda yang tersedia pada tanggal
+                                    ini.
+                                </div>
+                            ) : (
+                                events.map((e, i) => (
+                                    <>
+                                        {/* Judul & Kategori */}
+                                        <div className="rounded-xl border border-neutral-100 bg-neutral-50/50 p-4">
+                                            <div className="flex items-start justify-between gap-3">
+                                                <div className="min-w-0">
+                                                    <span className="text-[11px] font-medium tracking-wide text-neutral-400 uppercase">
+                                                        Judul Agenda
+                                                    </span>
+                                                    <h3 className="mt-0.5 text-base font-semibold text-neutral-900 break-words">
+                                                        {e.title || "-"}
+                                                    </h3>
+                                                </div>
+
+                                                {e.category && (
+                                                    <span
+                                                        className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold capitalize shrink-0 ${
+                                                            e.category ===
+                                                            "Libur"
+                                                                ? "bg-rose-50 text-rose-700 border border-rose-100"
+                                                                : e.category ===
+                                                                    "Birthday"
+                                                                  ? "bg-amber-50 text-amber-700 border border-amber-100"
+                                                                  : "bg-indigo-50 text-indigo-700 border border-indigo-100"
+                                                        }`}
+                                                    >
+                                                        {e.category}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </div>
+
+                                        {/* Info Waktu & Tanggal */}
+                                        <div
+                                            className={`grid ${
+                                                e.category === "Event" &&
+                                                e.start_time
+                                                    ? "grid-cols-1 sm:grid-cols-2"
+                                                    : "grid-cols-1"
+                                            } gap-3`}
+                                        >
+                                            <div className="flex items-center gap-3 rounded-xl border border-neutral-200/80 bg-white p-3.5">
+                                                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-600">
+                                                    <CalendarDays className="h-4 w-4" />
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <p className="text-[11px] font-medium text-neutral-400">
+                                                        Tanggal
+                                                    </p>
+                                                    <p className="text-sm font-semibold text-neutral-800">
+                                                        {createData.date
+                                                            ? new Date(
+                                                                  `${createData.date}T00:00:00`,
+                                                              ).toLocaleDateString(
+                                                                  "id-ID",
+                                                                  {
+                                                                      weekday:
+                                                                          "long",
+                                                                      day: "numeric",
+                                                                      month: "long",
+                                                                      year: "numeric",
+                                                                  },
+                                                              )
+                                                            : "-"}
+                                                    </p>
+                                                </div>
+                                            </div>
+
+                                            {e.category === "Event" &&
+                                                e.start_time && (
+                                                    <div className="flex items-center gap-3 rounded-xl border border-neutral-200/80 bg-white p-3.5">
+                                                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-600">
+                                                            <Clock className="h-4 w-4" />
+                                                        </div>
+                                                        <div className="min-w-0">
+                                                            <p className="text-[11px] font-medium text-neutral-400">
+                                                                Waktu Mulai
+                                                            </p>
+                                                            <p className="text-sm font-semibold text-neutral-800">
+                                                                {e.start_time}{" "}
+                                                                WIB
+                                                            </p>
+                                                        </div>
+                                                    </div>
+                                                )}
+                                        </div>
+
+                                        {/* Keterangan Tambahan */}
+                                        {e.category === "Event" &&
+                                            e.description && (
+                                                <div className="rounded-xl border border-neutral-200/80 bg-white p-4">
+                                                    <div className="flex items-center gap-2 text-neutral-500 mb-2">
+                                                        <FileText className="h-4 w-4 text-neutral-400" />
+                                                        <span className="text-xs font-medium text-neutral-500">
+                                                            Keterangan
+                                                        </span>
+                                                    </div>
+                                                    <p className="text-sm text-neutral-700 whitespace-pre-wrap leading-relaxed">
+                                                        {e.description}
+                                                    </p>
+                                                </div>
+                                            )}
+                                    </>
+                                ))
+                            )}
+
+                            {/* Footer Action */}
+                            <div className="flex items-center justify-end pt-3">
+                                <button
+                                    type="button"
+                                    onClick={onClose}
+                                    className="rounded-xl border border-neutral-200 px-4 py-2.5 text-xs font-medium text-neutral-600 hover:bg-neutral-50 transition"
+                                >
+                                    Tutup
+                                </button>
+                            </div>
+                        </div>
+                    )}
+
                     {activeTab === "create" && (
                         <form
                             onSubmit={handleCreateSubmit}
@@ -394,6 +549,19 @@ export const EventModal = ({
                                     className={inputClass}
                                 />
                             </div>
+
+                            <DropdownGroup
+                                label={"Group"}
+                                list={groupEvents}
+                                data={createData.group}
+                                setData={(value) =>
+                                    setCreateData({
+                                        ...createData,
+                                        group: value,
+                                    })
+                                }
+                                placeholder="Pilih Kategori"
+                            />
 
                             <DropdownString
                                 label={"Kategori"}
@@ -610,6 +778,19 @@ export const EventModal = ({
                                 />
                             </div>
 
+                            <DropdownGroup
+                                label={"Group"}
+                                list={groupEvents}
+                                data={editFormData.group}
+                                setData={(value) =>
+                                    setEditFormData({
+                                        ...editFormData,
+                                        group: value,
+                                    })
+                                }
+                                placeholder="Pilih Kategori"
+                            />
+
                             <DropdownString
                                 label={"Kategori"}
                                 list={["Libur", "Birthday", "Event"]}
@@ -626,7 +807,7 @@ export const EventModal = ({
                             <div
                                 className={`grid ${editFormData.category !== "Event" ? "grid-cols-1" : "grid-cols-2"} gap-3`}
                             >
-                                <div>
+                                {/* <div>
                                     <label className="text-xs font-medium text-neutral-700">
                                         Tanggal
                                     </label>
@@ -639,6 +820,34 @@ export const EventModal = ({
                                                 date: e.target.value,
                                             })
                                         }
+                                        className={inputClass}
+                                    />
+                                </div> */}
+                                <div>
+                                    <label className="text-xs font-medium text-neutral-700">
+                                        Tanggal{" "}
+                                        <span className="text-rose-500">*</span>
+                                    </label>
+                                    <input
+                                        required
+                                        type="date"
+                                        value={editFormData.date}
+                                        onChange={(e) =>
+                                            setEditFormData({
+                                                ...editFormData,
+                                                date: e.target.value,
+                                            })
+                                        }
+                                        onFocus={(event) => {
+                                            try {
+                                                event.currentTarget.showPicker?.();
+                                            } catch (error) {
+                                                console.warn(
+                                                    "Date picker gagal dibuka",
+                                                    error,
+                                                );
+                                            }
+                                        }}
                                         className={inputClass}
                                     />
                                 </div>
