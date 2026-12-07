@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Nominative;
 use App\Models\User;
+use App\Models\CareerLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Inertia;
@@ -18,6 +19,7 @@ class EmployeeController extends Controller
         ]);
 
         $employees = User::query()
+            ->with('careerLogs')
             ->when($request->filled('search'), function ($query) use ($request) {
                 $search = $request->search;
 
@@ -42,9 +44,16 @@ class EmployeeController extends Controller
             ->paginate(10)
             ->withQueryString();
 
+        $office = User::where('is_active', true)
+            ->select('office')
+            ->distinct()
+            ->orderBy('office')
+            ->pluck('office');
+
         return Inertia::render('UserManagement/Employee/Index', [
             'employees' => $employees,
             'filters' => $filters,
+            'officeList' => $office
         ]);
     }
 
@@ -92,6 +101,7 @@ class EmployeeController extends Controller
     }
     public function update(Request $request, $id)
     {
+        // dd('hi');
         $request->validate([
             'nik' => 'required|unique:users,nik,' . $id, // Menghindari error Unique Constraint jika NIK tidak diubah
             'name' => 'required',
@@ -143,4 +153,13 @@ class EmployeeController extends Controller
 
         return redirect()->back()->with('success', 'Data user berhasil diperbarui!');
     }
+
+    public function destroy($id)
+    {
+        $user = User::findOrFail($id);
+        $user->update(['is_active' => 0]); // Set is_active menjadi 0 (nonaktif)
+
+        return redirect()->back()->with('success', 'Data user berhasil dihapus!');
+    }
 }
+

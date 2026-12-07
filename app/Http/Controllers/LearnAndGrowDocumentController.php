@@ -38,6 +38,30 @@ class LearnAndGrowDocumentController extends Controller
             'category' => $request->category,
         ]);
 
-        return back()->with('message', 'Berhasil menginput video.');
+        return back()->with('message', 'Berhasil menginput dokumen.');
+    }
+
+    public function update(Request $request, $document)
+    {
+        // dd($document);
+        $validated = $request->validate([
+            'title'       => ['required', 'string', 'max:255'],
+            'description' => ['required', 'string', 'max:255'],
+            'document_url'   => ['required', 'url', 'max:255'],
+            'category'    => ['required', 'string', 'max:255'],
+        ]);
+
+        $documentDetails = LearnAndGrowDocument::findOrFail($document);
+
+        $documentDetails->update($validated);
+
+        return back()->with('success', 'Dokumen berhasil diperbarui.');
+    }
+
+    public function destroy(LearnAndGrowDocument $document)
+    {
+        $document->delete();
+
+        return back()->with('success', 'Dokumen berhasil dihapus.');
     }
 }

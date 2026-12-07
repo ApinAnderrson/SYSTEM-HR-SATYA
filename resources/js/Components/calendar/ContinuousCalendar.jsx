@@ -215,13 +215,16 @@ export const MonthCalendar = ({
                     </div>
 
                     <div className="flex items-end gap-5 ">
-                        <button
-                            onClick={setPage}
-                            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-white/15 focus:outline-none focus:ring-2 focus:ring-[#F0C653] focus:ring-offset-2 focus:ring-offset-[#282B64]"
-                        >
-                            <Plus className="w-4 h-4" />
-                            Add Group
-                        </button>
+                        {(user.position_name === "HRD" || user.position_name === 'Admin') && (
+                            <button
+                                onClick={setPage}
+                                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-white/15 focus:outline-none focus:ring-2 focus:ring-[#F0C653] focus:ring-offset-2 focus:ring-offset-[#282B64]"
+                            >
+                                <Plus className="w-4 h-4" />
+                                Add Group
+                            </button>
+                        )}
+                        
 
                         {/* Quick Date Display */}
                         <div className="flex w-fit items-center gap-3 rounded-2xl border border-white/10 bg-white/10 px-4 py-2.5 backdrop-blur">

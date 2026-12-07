@@ -1,5 +1,6 @@
 import { Head, Link, useForm } from "@inertiajs/react";
 import {
+    AlertCircle,
     ArrowRight,
     Eye,
     EyeOff,
@@ -12,13 +13,41 @@ import { useState } from "react";
 export default function Login({ canResetPassword = false, status }) {
     const [showPassword, setShowPassword] = useState(false);
 
-    const { data, setData, post, processing, errors, reset } = useForm({
+    const {
+        data,
+        setData,
+        post,
+        processing,
+        errors,
+        setError,
+        clearErrors,
+        reset,
+    } = useForm({
         nik: "",
         password: "",
     });
 
+    // Catch general auth errors from backend (e.g., errors.message, errors.auth)
+    // or fallback to field-level errors
+    const generalError =
+        errors.message ||
+        errors.auth ||
+        errors.login ||
+        (errors.nik && errors.password ? "NIK atau kata sandi salah." : null);
+
     const submit = (event) => {
         event.preventDefault();
+        clearErrors();
+
+        if (!data.nik.trim()) {
+            setError("nik", "Nomor Induk Karyawan wajib diisi.");
+            return;
+        }
+
+        if (!data.password) {
+            setError("password", "Kata sandi wajib diisi.");
+            return;
+        }
 
         post("/login", {
             preserveScroll: true,
@@ -115,6 +144,26 @@ export default function Login({ canResetPassword = false, status }) {
                             </div>
                         )}
 
+                        {/* General Login Error Banner */}
+                        {(generalError || errors.nik || errors.password) && (
+                            <div
+                                role="alert"
+                                className="mt-6 flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3.5 text-sm text-rose-700"
+                            >
+                                <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
+                                <div>
+                                    <p className="font-semibold">
+                                        Gagal masuk
+                                    </p>
+                                    <p className="mt-0.5 text-xs leading-5 text-rose-600">
+                                        {generalError ||
+                                            errors.nik ||
+                                            errors.password}
+                                    </p>
+                                </div>
+                            </div>
+                        )}
+
                         <form onSubmit={submit} className="mt-8 space-y-5">
                             <div>
                                 <label
@@ -126,7 +175,7 @@ export default function Login({ canResetPassword = false, status }) {
 
                                 <div
                                     className={`flex items-center rounded-xl border bg-white px-4 shadow-sm transition focus-within:border-brand-primary focus-within:ring-4 focus-within:ring-brand-primary/10 ${
-                                        errors.nik
+                                        errors.nik || generalError
                                             ? "border-rose-400"
                                             : "border-slate-200"
                                     }`}
@@ -136,9 +185,10 @@ export default function Login({ canResetPassword = false, status }) {
                                         id="nik"
                                         type="text"
                                         value={data.nik}
-                                        onChange={(event) =>
-                                            setData("nik", event.target.value)
-                                        }
+                                        onChange={(event) => {
+                                            setData("nik", event.target.value);
+                                            if (errors.nik) clearErrors("nik");
+                                        }}
                                         className="w-full border-0 bg-transparent px-3 py-3.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:ring-0"
                                         placeholder="Masukkan Nomor Induk Karyawan"
                                         autoComplete="username"
@@ -175,7 +225,7 @@ export default function Login({ canResetPassword = false, status }) {
 
                                 <div
                                     className={`flex items-center rounded-xl border bg-white px-4 shadow-sm transition focus-within:border-brand-primary focus-within:ring-4 focus-within:ring-brand-primary/10 ${
-                                        errors.password
+                                        errors.password || generalError
                                             ? "border-rose-400"
                                             : "border-slate-200"
                                     }`}
@@ -187,12 +237,14 @@ export default function Login({ canResetPassword = false, status }) {
                                             showPassword ? "text" : "password"
                                         }
                                         value={data.password}
-                                        onChange={(event) =>
+                                        onChange={(event) => {
                                             setData(
                                                 "password",
                                                 event.target.value,
-                                            )
-                                        }
+                                            );
+                                            if (errors.password)
+                                                clearErrors("password");
+                                        }}
                                         className="w-full border-0 bg-transparent px-3 py-3.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:ring-0"
                                         placeholder="Masukkan kata sandi"
                                         autoComplete="current-password"

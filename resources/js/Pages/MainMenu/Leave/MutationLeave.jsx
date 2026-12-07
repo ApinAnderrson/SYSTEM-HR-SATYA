@@ -328,7 +328,7 @@ export default function MutasiSaldoCuti({
                                     </div>
                                 </div>
                                 {group.members.length > 0 ? (
-                                    <div className="overflow-x-auto">
+                                    <div className="overflow-x-auto max-h-96 overflow-auto">
                                         <table className="w-full min-w-[440px] text-left">
                                             <thead className="bg-neutral-50/80 text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
                                                 <tr>
@@ -345,7 +345,7 @@ export default function MutasiSaldoCuti({
                                                     </th>
                                                 </tr>
                                             </thead>
-                                            <tbody className="divide-y divide-neutral-100">
+                                            <tbody className="divide-y divide-neutral-100 max-h-96 overflow-hidden">
                                                 {group.members.map(
                                                     (employee) => (
                                                         <tr
@@ -360,7 +360,7 @@ export default function MutasiSaldoCuti({
                                                                                 employee.name
                                                                             }
                                                                         />
-                                                                    </div>
+                                                                    </div> 
                                                                     <div className="min-w-0">
                                                                         <p className="truncate capitalize text-sm font-semibold text-neutral-900">
                                                                             {

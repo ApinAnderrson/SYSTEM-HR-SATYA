@@ -73,7 +73,7 @@ class PermissionRequestController extends Controller
 
                 // Urutan kandidat mengikuti jabatan pengaju.
                 $candidates = match ($stage) {
-                    'staff', 'individu' => [
+                    'admin','staff', 'individu' => [
                         [
                             'id' => $hierarchy->kabag_user_id,
                             'stage' => 'kabag',

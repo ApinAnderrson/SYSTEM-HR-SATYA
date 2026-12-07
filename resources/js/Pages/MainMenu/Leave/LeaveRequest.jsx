@@ -1,7 +1,7 @@
 import { Dropdown, DropdownAvatar } from "@/Components/reusable/Dropdown";
 import { Field } from "@/Components/reusable/Field";
 import AuthenticatedLayout from "@/Layouts/AuthenticatedLayout";
-import { Head, Link, useForm, usePage } from "@inertiajs/react";
+import { Head, Link, useForm } from "@inertiajs/react";
 import {
     ArrowRight,
     BriefcaseBusiness,
@@ -11,11 +11,10 @@ import {
     Clock3,
     FileText,
     Info,
-    MapPin,
     Send,
     UserRoundCheck,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { toast } from "sonner";
 
 const inputClass =
@@ -37,54 +36,66 @@ function SectionTitle({ icon: Icon, title, description }) {
     );
 }
 
-function calculateCalendarDays(startDate, endDate) {
-    if (!startDate || !endDate) return 0;
-
-    const start = new Date(`${startDate}T00:00:00Z`);
-    const end = new Date(`${endDate}T00:00:00Z`);
-    const difference = end.getTime() - start.getTime();
-
-    if (difference < 0) return 0;
-
-    return Math.floor(difference / 86_400_000) + 1;
-}
-
 function formatDate(date) {
     if (!date) return "—";
+
+    const parsed = new Date(`${date}T00:00:00Z`);
+    if (Number.isNaN(parsed.getTime())) return "—";
 
     return new Intl.DateTimeFormat("id-ID", {
         day: "2-digit",
         month: "short",
         year: "numeric",
         timeZone: "UTC",
-    }).format(new Date(`${date}T00:00:00Z`));
+    }).format(parsed);
+}
+
+function calculateWorkDays(startDate, returnDate, holidays = []) {
+    if (!startDate || !returnDate) return 0;
+
+    const start = new Date(`${startDate}T00:00:00Z`);
+    const end = new Date(`${returnDate}T00:00:00Z`);
+
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return 0;
+    if (start >= end) return 0;
+
+    const holidaySet = new Set(
+        Array.isArray(holidays) ? holidays.map((h) => h.date) : [],
+    );
+
+    let total = 0;
+    for (
+        const date = new Date(start);
+        date < end;
+        date.setUTCDate(date.getUTCDate() + 1)
+    ) {
+        const day = date.getUTCDay();
+
+        const currentDateStr = date.toISOString().split("T")[0];
+
+        const isWeekend = day === 0 || day === 6;
+        const isHoliday = holidaySet.has(currentDateStr);
+
+        if (!isWeekend && !isHoliday) {
+            total++;
+        }
+    }
+
+    return total;
 }
 
 export default function PengajuanCutiCreate({
     auth,
     leaveTypes = [],
     employees = [],
-    holidays,
+    holidays = [],
 }) {
-    console.log(holidays)
     const user = auth?.user ?? {};
 
-    const [alert, setAlert] = useState('');
-
-    useEffect(() => {
-        if(!alert) return;
-
-        const timer = setTimeout(() => {
-            setAlert("")
-        }, 5000);
-
-        return () => clearTimeout(timer) 
-    }, [])
-
-    console.log(usePage().props.auth.user);
+    console.log(leaveTypes)
 
     const { data, setData, post, processing, errors, reset } = useForm({
-        user_id: usePage().props.auth.user,
+        user_id: user?.id ?? "",
         leave_type_id: "",
         total_days: 0,
         is_block_leave: false,
@@ -95,79 +106,90 @@ export default function PengajuanCutiCreate({
         return_to_work_date: "",
     });
 
-    function calculateWorkDays(startDate, returnDate, holidays = []){
-        if(!startDate || !returnDate) return 0;
-
-        const start = new Date(`${startDate}T00:00:00Z`);
-        const end = new Date(`${returnDate}T00:00:00Z`);
-
-        if(start >= end) return 0;
-
-        const holidaySet = new Set(holidays.map(h => h.date))
-        
-        let total = 0;
-
-        // console.log((new Date(start)).setUTCDate(new Date(start).getUTCDate + 1));
-
-        for(const date = new Date(start); date < end; date.setUTCDate(date.getUTCDate() + 1)){
-            const day = date.getUTCDay();
-            const currentDateStr = date.toISOString().split('T')[0];
-            console.log(currentDateStr)
-            console.log(holidaySet)
-
-            const isWeekend = day === 0 || day === 6;
-            const isHoliday = holidaySet.has(currentDateStr);
-            console.log(isHoliday)
-
-            if(!isWeekend && !isHoliday) {
-                total++;
-            }
-        }
-
-        return total;
-    }
-
     const totalDays = useMemo(
-        () => calculateWorkDays(data.start_date, data.return_to_work_date, holidays),
-        [data.start_date, data.return_to_work_date],
+        () =>
+            calculateWorkDays(
+                data.start_date,
+                data.return_to_work_date,
+                holidays,
+            ),
+        [data.start_date, data.return_to_work_date, holidays],
     );
 
     const selectedLeaveType = useMemo(
         () =>
             leaveTypes.find(
-                (leaveType) => String(leaveType.id) === String(data.leave_type_id),
+                (leaveType) =>
+                    String(leaveType.id) === String(data.leave_type_id),
             ),
         [data.leave_type_id, leaveTypes],
     );
 
+    // Hitung tanggal minimal kembali bekerja (minimal H+1 dari start_date)
+    const minReturnDate = useMemo(() => {
+        if (!data.start_date) return undefined;
+        const nextDay = new Date(`${data.start_date}T00:00:00Z`);
+        if (Number.isNaN(nextDay.getTime())) return undefined;
+        nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+        return nextDay.toISOString().split("T")[0];
+    }, [data.start_date]);
+
     useEffect(() => {
         setData("total_days", totalDays);
-    }, [totalDays]);
+    }, [totalDays, setData]);
 
     function submit(event) {
         event.preventDefault();
-        if(parseInt(data.total_days) > parseInt(user.remaining_annual_leave)) {
-            toast.error(
-                `Cutinya kelamaan cuy, sisa cuti cuma ${user.remaining_annual_leave} hari.`
-            )
 
-            return ;
+        if (totalDays <= 0) {
+            toast.error(
+                "Tanggal efektif bekerja harus lebih besar dari tanggal mulai cuti (minimal 1 hari kerja).",
+            );
+            return;
+        }
+
+        // Cek kuota hanya jika jenis cuti memotong cuti tahunan (atau jika flag tidak tersedia, cek untuk Cuti Tahunan)
+        const leaveTypeName = String(
+            selectedLeaveType?.name ?? selectedLeaveType?.leave_type ?? "",
+        ).toLowerCase();
+        const isAnnualLeave =
+            selectedLeaveType?.deduct_annual_leave !== undefined
+                ? Boolean(selectedLeaveType.deduct_annual_leave)
+                : leaveTypeName.includes("tahunan");
+
+        const remainingLeave = Number(user.remaining_annual_leave ?? 0);
+        if (isAnnualLeave && Number(data.total_days) > remainingLeave) {
+            toast.error(
+                `Durasi pengajuan (${data.total_days} hari) melebihi sisa cuti tahunan Anda (${remainingLeave} hari).`,
+            );
+            return;
         }
 
         post("/pengajuan-cuti", {
             preserveScroll: true,
-
-
             onSuccess: () => {
-                reset(),
-                toast.success('Pengajuan cuti berhasil dikirim.')},
-            onError: (errors) => toast.error(
-                errors.from ?? 
-                Object.values(errors)[0] ??
-                "Pengajuan gagal dikirim."
-            )
+                reset();
+                toast.success("Pengajuan cuti berhasil dikirim.");
+            },
+            onError: (formErrors) =>
+                toast.error(
+                    formErrors.from ??
+                        Object.values(formErrors)[0] ??
+                        "Pengajuan gagal dikirim.",
+                ),
         });
     }
+
+    const LeaveDetail = ({ leaveTypes, selectedLeaveTypeId }) => {
+  // Find the matching object and grab its name
+        const leave =
+            leaveTypes?.find((item) => item.id === selectedLeaveTypeId) || 'Unknown Leave';
+
+        console.log('Selected Leave Type ID:', selectedLeaveTypeId);
+        console.log('Leave Name:', leave);
+
+        return leave;
+    };
 
     return (
         <AuthenticatedLayout user={user}>
@@ -275,14 +297,23 @@ export default function PengajuanCutiCreate({
                                         error={errors.start_date}
                                     >
                                         <input
+                                            required
                                             type="date"
                                             value={data.start_date}
-                                            onChange={(event) =>
-                                                setData(
-                                                    "start_date",
-                                                    event.target.value,
-                                                )
-                                            }
+                                            onChange={(event) => {
+                                                const newStart =
+                                                    event.target.value;
+                                                setData((prev) => ({
+                                                    ...prev,
+                                                    start_date: newStart,
+                                                    return_to_work_date:
+                                                        prev.return_to_work_date &&
+                                                        prev.return_to_work_date <=
+                                                            newStart
+                                                            ? ""
+                                                            : prev.return_to_work_date,
+                                                }));
+                                            }}
                                             onFocus={(event) => {
                                                 try {
                                                     event.currentTarget.showPicker?.();
@@ -299,11 +330,13 @@ export default function PengajuanCutiCreate({
 
                                     <Field
                                         label="Tanggal Efektif Bekerja"
+                                        required
                                         error={errors.return_to_work_date}
                                     >
                                         <input
+                                            required
                                             type="date"
-                                            min={data.end_date || undefined}
+                                            min={minReturnDate}
                                             value={data.return_to_work_date}
                                             onChange={(event) =>
                                                 setData(
@@ -324,6 +357,7 @@ export default function PengajuanCutiCreate({
                                             className={inputClass}
                                         />
                                     </Field>
+
                                     <Field
                                         label="Lama Cuti"
                                         hint="Dihitung otomatis"
@@ -339,6 +373,11 @@ export default function PengajuanCutiCreate({
                                                 Hari
                                             </span>
                                         </div>
+                                        {LeaveDetail({ leaveTypes, selectedLeaveTypeId: data.leave_type_id }).name !== 'tahunan' && (
+                                            <p className="mt-1 text-xs text-neutral-400">
+                                                Jumlah cuti: {LeaveDetail({ leaveTypes, selectedLeaveTypeId: data.leave_type_id }).days     }
+                                            </p>
+                                        )}
                                     </Field>
 
                                     <div className="sm:col-span-2">
@@ -348,6 +387,7 @@ export default function PengajuanCutiCreate({
                                             error={errors.leave_details}
                                         >
                                             <textarea
+                                                required
                                                 rows={4}
                                                 value={data.leave_details}
                                                 onChange={(event) =>
@@ -363,38 +403,36 @@ export default function PengajuanCutiCreate({
                                     </div>
 
                                     {user.bloackleave_status === 1 && (
-                                    <div className="sm:col-span-2">
-                                        <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-neutral-200 bg-neutral-50 p-4 transition hover:border-[#484D91]/30">
-                                                <>
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={
-                                                            data.is_block_leave
-                                                        }
-                                                        onChange={(event) =>
-                                                            setData(
-                                                                "is_block_leave",
-                                                                event.target
-                                                                    .checked,
-                                                            )
-                                                        }
-                                                        className="mt-0.5 h-4 w-4 rounded border-neutral-300 text-[#484D91] focus:ring-[#484D91]"
-                                                    />
-                                                    <span>
-                                                        <span className="block text-sm font-medium text-neutral-800">
-                                                            Ajukan sebagai block
-                                                            leave
-                                                        </span>
-                                                        <span className="mt-0.5 block text-xs leading-5 text-neutral-500">
-                                                            Aktifkan apabila
-                                                            periode ini memenuhi
-                                                            ketentuan block
-                                                            leave perusahaan.
-                                                        </span>
+                                        <div className="sm:col-span-2">
+                                            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-neutral-200 bg-neutral-50 p-4 transition hover:border-[#484D91]/30">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={
+                                                        data.is_block_leave
+                                                    }
+                                                    onChange={(event) =>
+                                                        setData(
+                                                            "is_block_leave",
+                                                            event.target
+                                                                .checked,
+                                                        )
+                                                    }
+                                                    className="mt-0.5 h-4 w-4 rounded border-neutral-300 text-[#484D91] focus:ring-[#484D91]"
+                                                />
+                                                <span>
+                                                    <span className="block text-sm font-medium text-neutral-800">
+                                                        Ajukan sebagai block
+                                                        leave
                                                     </span>
-                                                </>
-                                        </label>
-                                    </div>
+                                                    <span className="mt-0.5 block text-xs leading-5 text-neutral-500">
+                                                        Aktifkan apabila
+                                                        periode ini memenuhi
+                                                        ketentuan block
+                                                        leave perusahaan.
+                                                    </span>
+                                                </span>
+                                            </label>
+                                        </div>
                                     )}
                                 </div>
                             </section>
@@ -529,10 +567,11 @@ export default function PengajuanCutiCreate({
                             <div className="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-800">
                                 <Info className="mt-0.5 h-4 w-4 shrink-0" />
                                 <p className="text-xs leading-5">
-                                    Durasi di halaman ini adalah estimasi hari
-                                    kalender. Perhitungan final sebaiknya
-                                    divalidasi kembali oleh server berdasarkan
-                                    hari kerja dan hari libur.
+                                    Durasi di halaman ini dihitung otomatis
+                                    berdasarkan hari kerja (tidak termasuk akhir
+                                    pekan dan hari libur nasional). Perhitungan
+                                    final tetap akan divalidasi kembali oleh
+                                    sistem.
                                 </p>
                             </div>
 

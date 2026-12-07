@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
 use App\Models\Nominative;
+use App\Models\CareerLog;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,8 +22,11 @@ class ProfileController extends Controller
     public function index(){
         $userId = Auth::user()->id;
         $nominatives = Nominative::where('user_id', $userId)->first();
+        $careerLogs = CareerLog::where('user_id', $userId)->get();
+
         return Inertia::render('UserManagement/Profile/UserProfile', [
-            'nominatives' => $nominatives
+            'nominatives' => $nominatives,
+            'careerLogs' => $careerLogs,
         ]);
     }
 

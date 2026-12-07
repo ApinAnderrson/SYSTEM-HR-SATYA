@@ -67,7 +67,7 @@ export default function OvertimeRequest({ auth, employees }) {
     const user = auth?.user ?? {};
 
     const { data, setData, post, processing, errors, reset } = useForm({
-        overtime_employee: "",
+        overtime_employee: user.id,
         overtime_date: "",
         start_time: "",
         end_time: "",
@@ -142,28 +142,19 @@ export default function OvertimeRequest({ auth, employees }) {
                                 />
 
                                 <div className="grid gap-5 sm:grid-cols-2">
-                                    {/* <Field label="Nama Karyawan"> */}
-                                        <DropdownAvatar
-                                            label={"Nama Karyawan"}
-                                            list={employees}
-                                            data={data.overtime_employee}
-                                            setData={(value) =>
-                                                setData(
-                                                    "overtime_employee",
-                                                    value,
-                                                )
-                                            }
-                                            errors={errors.overtime_employee}
-                                            inputClass={
-                                                "mt-2 w-full rounded-xl border border-neutral-200 bg-white px-3.5 py-3 text-sm text-neutral-900 outline-none transition placeholder:text-neutral-400 focus:border-[#484D91] focus:ring-4 focus:ring-[#484D91]/10"
-                                            }
-                                            placeholder="Pilih karyawan pengganti"
+                                    
+                                    <Field label="Nama Karyawan">
+                                        <input
+                                            value={user.name ?? ""}
+                                            readOnly
+                                            placeholder={user.name ?? ""}
+                                            className={`${inputClass} capitalize cursor-not-allowed bg-neutral-50 text-neutral-100`}
                                         />
-                                    {/* </Field> */}
+                                    </Field>
 
                                     <Field label="NIK">
                                         <input
-                                            value={employees.find((item) => String(item.id) === String(data.overtime_employee))?.nik ?? ""}
+                                            value={user.nik ?? ""}
                                             readOnly
                                             placeholder="26000"
                                             className={`${inputClass} cursor-not-allowed bg-neutral-50 text-neutral-600`}

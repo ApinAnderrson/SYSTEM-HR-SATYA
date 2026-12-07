@@ -121,7 +121,7 @@ export default function Dashboard({ combine, learnAndGrowCombine }) {
 
                                             <div className="mt-0.5 flex items-end gap-1">
                                                 <p className="text-3xl font-bold leading-none">
-                                                    34
+                                                    {user.remaining_annual_leave}
                                                 </p>
                                                 <span className="text-sm text-white">
                                                     hari
@@ -489,71 +489,49 @@ export default function Dashboard({ combine, learnAndGrowCombine }) {
                                     )}
                                 </div>
                             )}
-                            <div
-                                className={`border-t p-6 flex overflow-auto gap-5 ${learnAndGrowCombine.length < 1 ? "w-full" : ""}`}
-                            >
-                                <div
-                                    className={`p-6 flex overflow-auto gap-5 ${learnAndGrowCombine.length < 1 ? "w-full" : ""}`}
-                                    id="dashboard-h"
-                                >
-                                    {learnAndGrowCombine &&
-                                    learnAndGrowCombine.length > 0 ? (
-                                        learnAndGrowCombine.map((e, i) => {
-                                            if (e.type === "documents") {
-                                                return (
-                                                    <LearnAndGrowCard
-                                                        resource={{
-                                                            type: "pdf",
-                                                            category:
-                                                                e.category,
-                                                            title: e.title,
-                                                            description:
-                                                                e.description,
-                                                            extension: "PDF",
-                                                            createAt:
-                                                                e.created_at,
-                                                            url: e.document_url,
-                                                        }}
-                                                    />
-                                                );
-                                            }
+                            <div className="border-t p-6">
+                                {learnAndGrowCombine?.length > 0 ? (
+                                    <div
+                                        id="dashboard-h"
+                                        className="-mx-6 flex snap-x snap-mandatory gap-5 overflow-x-auto px-6 pb-4 scroll-smooth"
+                                    >
+                                        {learnAndGrowCombine.map((e) => {
+                                            const isVideo = e.type === "videos";
 
-                                            if (e.type === "videos") {
-                                                return (
+                                            return (
+                                                <div
+                                                    key={`${e.type}-${e.id}`}
+                                                    className="w-72 shrink-0 snap-start sm:w-80"
+                                                >
                                                     <LearnAndGrowCard
                                                         resource={{
-                                                            type: "video",
-                                                            category:
-                                                                e.category,
+                                                            id: e.id,
+                                                            type: isVideo ? "video" : "pdf",
+                                                            category: e.category,
                                                             title: e.title,
-                                                            description:
-                                                                e.description,
-                                                            extension: "PDF",
-                                                            createAt:
-                                                                e.created_at,
-                                                            url: e.video_url,
+                                                            description: e.description,
+                                                            createAt: e.created_at,
+                                                            url: isVideo ? e.video_url : e.document_url,
                                                         }}
                                                     />
-                                                );
-                                            }
-                                            return null;
-                                        })
-                                    ) : (
-                                        /* Empty / Not Found State */
-                                        <div className="w-full bg-blue-500 flex flex-col items-center justify-center rounded-2xl border border-dashed border-neutral-300 bg-neutral-50/60 py-12 px-6 text-center">
-                                            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white shadow-sm border border-neutral-200 text-neutral-400">
-                                                <Inbox className="h-7 w-7" />
-                                            </div>
-                                            <h3 className="mt-4 text-base font-semibold text-neutral-800">
-                                                Belum Ada SOP & Procedures
-                                            </h3>
-                                            <p className="mt-1 max-w-sm text-sm text-neutral-500">
-                                                Tidak ada data SOP & Procedures
-                                                yang ditemukan saat ini.
-                                            </p>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                ) : (
+                                    /* Empty / Not Found State */
+                                    <div className="flex w-full flex-col items-center justify-center rounded-2xl border border-dashed border-neutral-300 bg-neutral-50/60 px-6 py-12 text-center">
+                                        <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-neutral-200 bg-white text-neutral-400 shadow-sm">
+                                            <Inbox className="h-7 w-7" />
                                         </div>
-                                    )}
-                                </div>
+                                        <h3 className="mt-4 text-base font-semibold text-neutral-800">
+                                            Belum Ada SOP & Procedures
+                                        </h3>
+                                        <p className="mt-1 max-w-sm text-sm text-neutral-500">
+                                            Tidak ada data SOP & Procedures yang ditemukan saat ini.
+                                        </p>
+                                    </div>
+                                )}
                             </div>
                         </div>
                     </div>

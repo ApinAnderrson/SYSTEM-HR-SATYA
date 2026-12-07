@@ -850,53 +850,94 @@ export default function QuizList({ auth, quizzes = mockQuizzes }) {
 
             {/* --- NEW QUIZ POPUP MODAL --- */}
             {popup === "deleteQuiz" && (
+                // <div
+                    
+                //     className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm px-4"
+                // >
+                //     <div className="w-full max-w-md p-6 sm:p-8 rounded-3xl bg-white shadow-2xl overflow-hidden border border-neutral-100 animate-in fade-in zoom-in duration-200 space-y-6">
+                //         {/* Header / Ikon Peringatan */}
+                //         <div className="flex flex-col items-center text-center space-y-3">
+                //             <div className="h-14 w-14 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center">
+                //                 <Trash2 className="h-7 w-7" />
+                //             </div>
+                //             <div className="space-y-1">
+                //                 <h3 className="text-xl font-bold text-neutral-900">
+                //                     Hapus Kuis Ini?
+                //                 </h3>
+                //                 <p className="text-sm text-neutral-500 leading-relaxed">
+                //                     Tindakan ini tidak dapat dibatalkan. Semua
+                //                     pertanyaan dan riwayat pengerjaan terkait
+                //                     kuis ini akan dihapus permanen.
+                //                 </p>
+                //             </div>
+                //         </div>
+
+                //         {/* Tombol Aksi */}
+                //         <div className="flex items-center gap-3 pt-2">
+                //             <button
+                //                 type="button"
+                                // onClick={() => setPopup("")}
+                //                 className="flex-1 px-5 py-3 rounded-2xl border border-neutral-200 text-sm font-semibold text-neutral-600 hover:bg-neutral-50 transition"
+                //             >
+                //                 Batal
+                //             </button>
+                //             <button
+                //                 type="button"
+                //                 onClick={(e) => {
+                //                     handleDeleteQuizSubmit(e);
+                //                 }}
+                //                 className="flex-1 px-5 py-3 rounded-2xl bg-rose-600 text-white text-sm font-semibold hover:bg-rose-700 transition shadow-lg shadow-rose-600/20"
+                //             >
+                //                 Ya, Hapus
+                //             </button>
+                //         </div>
+                //     </div>
+                // </div>
                 <div
                     onClick={(event) => {
                         if (event.target === event.currentTarget) {
                             setPopup("");
                         }
                     }}
-                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm px-4"
-                >
-                    <div className="w-full max-w-md p-6 sm:p-8 rounded-3xl bg-white shadow-2xl overflow-hidden border border-neutral-100 animate-in fade-in zoom-in duration-200 space-y-6">
-                        {/* Header / Ikon Peringatan */}
-                        <div className="flex flex-col items-center text-center space-y-3">
-                            <div className="h-14 w-14 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center">
-                                <Trash2 className="h-7 w-7" />
-                            </div>
-                            <div className="space-y-1">
-                                <h3 className="text-xl font-bold text-neutral-900">
-                                    Hapus Kuis Ini?
-                                </h3>
-                                <p className="text-sm text-neutral-500 leading-relaxed">
-                                    Tindakan ini tidak dapat dibatalkan. Semua
-                                    pertanyaan dan riwayat pengerjaan terkait
-                                    kuis ini akan dihapus permanen.
-                                </p>
-                            </div>
-                        </div>
-
-                        {/* Tombol Aksi */}
-                        <div className="flex items-center gap-3 pt-2">
-                            <button
-                                type="button"
-                                onClick={() => setPopup("")}
-                                className="flex-1 px-5 py-3 rounded-2xl border border-neutral-200 text-sm font-semibold text-neutral-600 hover:bg-neutral-50 transition"
-                            >
-                                Batal
-                            </button>
-                            <button
-                                type="button"
-                                onClick={(e) => {
-                                    handleDeleteQuizSubmit(e);
-                                }}
-                                className="flex-1 px-5 py-3 rounded-2xl bg-rose-600 text-white text-sm font-semibold hover:bg-rose-700 transition shadow-lg shadow-rose-600/20"
-                            >
-                                Ya, Hapus
-                            </button>
-                        </div>
-                    </div>
-                </div>
+                                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+                                >
+                                    <div className="w-full max-w-md rounded-3xl border border-neutral-200 bg-white p-6 shadow-2xl sm:p-8">
+                                        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-100 text-rose-600">
+                                            <Trash2 className="h-6 w-6" />
+                                        </div>
+                
+                                        <h3 className="text-lg font-bold text-neutral-900">
+                                                                                Hapus Kuis Ini?
+                                        </h3>
+                
+                                        <p className="text-sm text-neutral-500 leading-relaxed">
+                                            Tindakan ini tidak dapat dibatalkan. Semua
+                                            pertanyaan dan riwayat pengerjaan terkait
+                                            kuis ini akan dihapus permanen.
+                                        </p>
+                
+                                        <div className="mt-6 flex justify-end gap-3">
+                                            <button
+                                                type="button"
+                                                onClick={() => setPopup("")}
+                                                className="rounded-xl border border-neutral-300 px-4 py-2.5 text-sm font-semibold text-neutral-600 transition hover:bg-neutral-50"
+                                            >
+                                                Batal
+                                            </button>
+                
+                                            <button
+                                                type="button"
+                                                onClick={(e) => {
+                                                    handleDeleteQuizSubmit(e);
+                                                }}
+                                                disabled={processing}
+                                                className="rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-700 disabled:opacity-50"
+                                            >
+                                                {processing ? "Menghapus..." : "Ya, Hapus"}
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
             )}
         </AuthenticatedLayout>
     );

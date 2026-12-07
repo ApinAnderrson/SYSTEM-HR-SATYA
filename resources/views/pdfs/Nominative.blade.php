@@ -1,200 +1,118 @@
-<?php
+@php
     $logoPath = public_path('img/Logo.png');
     $logo = is_file($logoPath)
-            ? 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath))
-            : null;
-?>
+        ? 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath))
+        : null;
 
+    // Helper: format a date as "01 Januari 2026", or "--" when empty
+    $tgl = fn ($date) => $date
+        ? \Carbon\Carbon::parse($date)->locale('id')->translatedFormat('d F Y')
+        : '--';
+
+    // Helper: value or "--"
+    $v = fn ($value) => filled($value) ? $value : '--';
+
+    $n = $nominative;
+
+    // [label, value, extra class]
+    $left = [
+        ['NIP',                 $v($n->nip),               ''],
+        ['Nama Pegawai',        $v($n->full_name),         'capitalize'],
+        ['Tempat Lahir',        $v($n->place_of_birth),    'capitalize'],
+        ['Tanggal Lahir',       $tgl($n->date_of_birth),   ''],
+        ['Agama',               $v($n->religion),          'capitalize'],
+        ['Pendidikan Terakhir', $v($n->highest_education), ''],
+        ['Pendidikan Berjalan', $v($n->current_education), ''],
+        ['Nama Universitas',    $v($n->university_name),   ''],
+        ['Jurusan',             $v($n->major),             ''],
+        ['Jabatan',             $v($n->position),          ''],
+        ['Nomor Extention',     $v($n->extension_number),  ''],
+        ['Departemen',          $v($n->department),        ''],
+        ['Tanggal Masuk',       $tgl($n->date_joined),     ''],
+        ['Alamat Domisili',     $v($n->domicile_address),  'capitalize'],
+        ['Kelurahan Domisili',  $v($n->subdistrict),       'capitalize'],
+        ['Kecamatan Domisili',  $v($n->district),          'capitalize'],
+        ['Telepon Rumah',       $v($n->home_phone),        ''],
+        ['Nomor Handphone',     $v($n->phone_number),      ''],
+        ['Golongan Darah',      $v($n->blood_type),        'uppercase'],
+    ];
+
+    $right = [
+        ['Nomor Whatsapp*',       $v($n->whatsapp_number),          ''],
+        ['Email Address',         $v($n->email),                    ''],
+        ['Nomor KK',              $v($n->family_card_number),       ''],
+        ['Nomor KTP',             $v($n->national_id_number),       ''],
+        ['Berlaku Sampai dengan', $v($n->id_card_expiry_date),      ''],
+        ['Jenis Kelamin',         $v($n->gender),                   'capitalize'],
+        ['No. NPWP',              $v($n->tax_id_number),            ''],
+        ['Nama Ibu Kandung',      $v($n->mother_name),              'capitalize'],
+        ['Nama Bapak Kandung',    $v($n->father_name),              'capitalize'],
+        ['Status Perkawinan',     $v($n->marital_status),           ''],
+        ['Nama Istri / Suami',    $v($n->spouse_name),              'capitalize'],
+        ['Tgl Lahir Istri/Suami', $tgl($n->spouse_date_of_birth),   ''],
+        ['Jumlah Anak',           $n->number_of_children ?: '--',   ''],
+        ['Nama Anak Ke-1',        $v($n->child_1_name),             'capitalize'],
+        ['Tgl Lahir Anak Ke-1',   $tgl($n->child_1_date_of_birth),  ''],
+        ['Nama Anak Ke-2',        $v($n->child_2_name),             'capitalize'],
+        ['Tgl Lahir Anak Ke-2',   $tgl($n->child_2_date_of_birth),  ''],
+        ['Nama Anak Ke-3',        $v($n->child_3_name),             'capitalize'],
+        ['Tgl Lahir Anak Ke-3',   $tgl($n->child_3_date_of_birth),  ''],
+    ];
+
+    $rows = max(count($left), count($right));
+@endphp
 <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
     <title>Daftar Nominatif Pegawai</title>
     <style>
-        * {
-            box-sizing: border-box;
-            font-family: Arial, Helvetica, sans-serif;
-            font-size: 11px;
-            color: #111;
-        }
+        @page { size: A4 landscape; margin: 10mm 14mm 8mm 14mm; }
 
-        body {
-            margin: 0;
-            padding: 15px;
-            background: #fff;
-        }
+        * { font-family: Helvetica, Arial, sans-serif; font-size: 10px; color: #111; }
+        body { margin: 0; padding: 0; }
+        table { border-collapse: collapse; }
 
-        /* Header Layout */
-        .header {
-            display: flex;
-            align-items: flex-start;
-            margin-bottom: 10px;
-            position: relative;
-        }
-
-        .logo-box {
-            display: flex;
-            position: absolute;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .logo-icon {
-            width: 35px;
-            height: 35px;
-        }
-
-        .brand-name {
-            font-size: 18px;
-            font-weight: 800;
-            color: #D32F2F;
-            line-height: 1;
-            letter-spacing: 0.5px;
-        }
-
-        .brand-subtitle {
-            font-size: 11px;
-            color: #F57C00;
-            font-weight: bold;
-            margin-top: 2px;
-        }
-
+        /* Header */
+        .logo { height: 34px; }
+        .brand-name { font-size: 16px; font-weight: bold; color: #D32F2F; }
+        .brand-subtitle { font-size: 10px; font-weight: bold; color: #F57C00; }
         .doc-title {
             text-align: center;
+            font-size: 13px;
             font-weight: bold;
-            font-size: 14px;
             text-decoration: underline;
-            margin-top: 30px;
-            margin-bottom: 15px;
-            width: 100%;
+            margin: 10px 0 14px;
         }
 
-        /* Two Column Grid Layout */
-        .content-grid {
-            display: table;
-            width: 100%;
-            table-layout: fixed;
-        }
+        /* Data: one table, 7 columns → left & right rows always line up */
+        .data { width: 100%; table-layout: fixed; }
+        .data td { padding: 4px 0 2px; vertical-align: bottom; }
+        .data .label { width: 12%; white-space: nowrap; }
+        .data .colon { width: 2%; text-align: center; }
+        .data .value { width: 34%; border-bottom: 1px dotted #555; padding-left: 3px; }
+        .data .gap   { width: 4%; }
 
-        .column {
-            display: table-cell;
-            width: 50%;
-            vertical-align: top;
-        }
+        .capitalize { text-transform: capitalize; }
+        .uppercase  { text-transform: uppercase; }
 
-        .column:first-child {
-            padding-right: 12px;
-        }
+        /* Footer */
+        .footer { width: 100%; margin-top: 18px; table-layout: fixed; }
+        .footer > tbody > tr > td { vertical-align: top; }
 
-        .column:last-child {
-            padding-left: 12px;
-        }
+        .specimen { width: 100%; table-layout: fixed; }
+        .specimen th, .specimen td { border: 1px solid #000; }
+        .specimen th { padding: 4px; font-size: 9px; font-weight: bold; text-align: center; }
+        .specimen td { height: 80px; }
 
-        /* Field Row Styling */
-        .field-row {
-            display: flex;
-            align-items: flex-end;
-            margin-bottom: 4px;
-            height: 18px;
-        }
+        .city-date { margin-bottom: 70px; }
+        .sign-line { border-top: 1px solid #000; padding-top: 4px; }
+        .sign-line div { margin-bottom: 2px; }
 
-        .field-label {
-            width: 135px;
-            white-space: nowrap;
-            overflow: hidden;
-            font-weight: normal;
-        }
-
-        .field-colon {
-            width: 12px;
-            text-align: center;
-        }
-
-        .field-value {
-            flex: 1;
-            border-bottom: 1px dotted #555;
-            padding-left: 4px;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            min-height: 14px;
-        }
-
-        /* Specimen Table & Footer */
-        .bottom-section {
-            display: table;
-            width: 100%;
-            margin-top: 15px;
-            table-layout: fixed;
-        }
-
-        .specimen-cell {
-            display: table-cell;
-            width: 48%;
-            vertical-align: top;
-        }
-
-        .signature-cell {
-            display: table-cell;
-            width: 52%;
-            vertical-align: top;
-            padding-left: 30px;
-        }
-
-        .specimen-table {
-            width: 100%;
-            border-collapse: collapse;
-            border: 1px solid #000;
-        }
-
-        .specimen-table th {
-            border: 1px solid #000;
-            text-align: center;
-            padding: 4px;
-            font-size: 10px;
-            font-weight: bold;
-            background-color: #fff;
-        }
-
-        .specimen-table td {
-            border: 1px solid #000;
-            height: 85px;
-            width: 50%;
-        }
-
-        /* Notes Box */
-        .notes-container {
-            margin-top: 15px;
-            font-size: 10px;
-            line-height: 1.4;
-        }
-
-        .notes-container .nb {
-            font-weight: bold;
-        }
-
-        /* Right Side Signature */
-        .city-date {
-            text-align: left;
-            margin-bottom: 75px;
-        }
-
-        .signature-lines {
-            border-bottom: 1px solid #000;
-            margin-top: 5px;
-        }
-
-        .sig-detail {
-            margin-top: 4px;
-        }
-
-        .capitalize {
-            text-transform: capitalize;
-        }
-
-        .uppercase {
-            text-transform: uppercase
-        }
+        /* Notes */
+        .notes { margin-top: 14px; font-size: 9px; }
+        .notes td { padding: 1px 0; vertical-align: top; font-size: 9px; }
+        .notes .nb { width: 24px; font-weight: bold; font-size: 9px; }
     </style>
 </head>
 <body>
@@ -213,250 +131,58 @@
         </div>
     </div>
 
-    <!-- Document Title -->
     <div class="doc-title">DAFTAR NOMINATIF PEGAWAI</div>
 
-    <!-- Data Form Grid -->
-    <div class="content-grid">
-        <!-- Left Column -->
-        <div class="column">
-            <div class="field-row">
-                <div class="field-label">NIP</div>
-                <div class="field-colon">:</div>
-                <div class="field-value">{{ $nominative->nip ?? '--' }}</div>
-            </div>
-            <div class="field-row">
-                <div class="field-label">Nama Pegawai</div>
-                <div class="field-colon">:</div>
-                <div class="field-value capitalize">{{ $nominative->full_name ?? '--' }}</div>
-            </div>
-            <div class="field-row">
-                <div class="field-label">Tempat Lahir</div>
-                <div class="field-colon">:</div>
-                <div class="field-value capitalize">{{ $nominative->place_of_birth ?? "-" }}</div>
-            </div>
-            <div class="field-row">
-                <div class="field-label">Tanggal Lahir</div>
-                <div class="field-colon">:</div>
-                <div class="field-value">{{ $nominative->date_of_birth ? \Carbon\Carbon::parse($nominative->date_of_birth)->locale('id')->translatedFormat(('d F Y')) : '--' }}</div>
-            </div>
-            <div class="field-row">
-                <div class="field-label">Agama</div>
-                <div class="field-colon">:</div>
-                <div class="field-value capitalize">{{ $nominative->religion ?? '--' }}</div>
-            </div>
-            <div class="field-row">
-                <div class="field-label">Pendidikan Terakhir</div>
-                <div class="field-colon">:</div>
-                <div class="field-value">{{ $nominative->highest_education ?? '--' }}</div>
-            </div>
-            <div class="field-row">
-                <div class="field-label">Pendidikan Berjalan</div>
-                <div class="field-colon">:</div>
-                <div class="field-value">{{ $nominative->current_education ?? '--' }}</div>
-            </div>
-            <div class="field-row">
-                <div class="field-label">Nama Universitas</div>
-                <div class="field-colon">:</div>
-                <div class="field-value">{{ $nominative->university_name ?? '--' }}</div>
-            </div>
-            <div class="field-row">
-                <div class="field-label">Jurusan</div>
-                <div class="field-colon">:</div>
-                <div class="field-value">{{ $nominative->major ?? '--' }}</div>
-            </div>
-            <div class="field-row">
-                <div class="field-label">Jabatan</div>
-                <div class="field-colon">:</div>
-                <div class="field-value">{{ $nominative->position ?? '--' }}</div>
-            </div>
-            <div class="field-row">
-                <div class="field-label">Nomor Extention</div>
-                <div class="field-colon">:</div>
-                <div class="field-value">{{ $nominative->extension_number ?? '--' }}</div>
-            </div>
-            <div class="field-row">
-                <div class="field-label">Departemen</div>
-                <div class="field-colon">:</div>
-                <div class="field-value">{{ $nominative->department ?? '--' }}</div>
-            </div>
-            <div class="field-row">
-                <div class="field-label">Tanggal Masuk</div>
-                <div class="field-colon">:</div>
-                <div class="field-value">{{ $nominative->date_joined ? \Carbon\Carbon::parse($nominative->date_joined)->locale('id')->translatedFormat(('d F Y')) : '--'}}</div>
-            </div>
-            <div class="field-row">
-                <div class="field-label">Alamat Domisili</div>
-                <div class="field-colon">:</div>
-                <div class="field-value capitalize">{{ $nominative->domicile_address ?? '--' }}</div>
-            </div>
-            <div class="field-row">
-                <div class="field-label">Kelurahan Domisili</div>
-                <div class="field-colon">:</div>
-                <div class="field-value capitalize">{{ $nominative->subdistrict ?? '--' }}</div>
-            </div>
-            <div class="field-row">
-                <div class="field-label">Kecamatan Domisili</div>
-                <div class="field-colon">:</div>
-                <div class="field-value capitalize">{{ $nominative->district ?? '--' }}</div>
-            </div>
-            <div class="field-row">
-                <div class="field-label">Telepon Rumah</div>
-                <div class="field-colon">:</div>
-                <div class="field-value">{{ $nominative->home_phone ?? '--' }}</div>
-            </div>
-            <div class="field-row">
-                <div class="field-label">Nomor Handphone</div>
-                <div class="field-colon">:</div>
-                <div class="field-value">{{ $nominative->phone_number ?? '--' }}</div>
-            </div>
-            <div class="field-row">
-                <div class="field-label">Golongan Darah</div>
-                <div class="field-colon">:</div>
-                <div class="field-value uppercase">{{ $nominative->blood_type ?? '--' }}</div>
-            </div>
-        </div>
+    {{-- Data --}}
+    <table class="data">
+        @for ($i = 0; $i < $rows; $i++)
+            @php
+                $l = $left[$i]  ?? ['', '', ''];
+                $r = $right[$i] ?? ['', '', ''];
+            @endphp
+            <tr>
+                <td class="label">{{ $l[0] }}</td>
+                <td class="colon">{{ $l[0] ? ':' : '' }}</td>
+                <td class="value {{ $l[2] }}">{{ $l[1] }}</td>
 
-        <!-- Right Column -->
-        <div class="column">
-            <div class="field-row">
-                <div class="field-label">Nomor Whatsapp*</div>
-                <div class="field-colon">:</div>
-                <div class="field-value">{{ $nominative->whatsapp_number ?? '--' }}</div>
-            </div>
-            <div class="field-row">
-                <div class="field-label">Email Address</div>
-                <div class="field-colon">:</div>
-                <div class="field-value">{{ $nominative->email ?? '--' }}</div>
-            </div>
-            <div class="field-row">
-                <div class="field-label">Nomor KK</div>
-                <div class="field-colon">:</div>
-                <div class="field-value">{{ $nominative->family_card_number ?? '--' }}</div>
-            </div>
-            <div class="field-row">
-                <div class="field-label">Nomor KTP</div>
-                <div class="field-colon">:</div>
-                <div class="field-value">{{ $nominative->national_id_number ?? '--' }}</div>
-            </div>
-            <div class="field-row">
-                <div class="field-label">Berlaku Sampai dengan</div>
-                <div class="field-colon">:</div>
-                <div class="field-value">{{ $nominative->id_card_expiry_date ?? '--' }}</div>
-            </div>
-            <div class="field-row">
-                <div class="field-label">Jenis Kelamin</div>
-                <div class="field-colon">:</div>
-                <div class="field-value capitalize">{{ $nominative->gender ?? '--' }}</div>
-            </div>
-            <div class="field-row">
-                <div class="field-label">No. NPWP</div>
-                <div class="field-colon">:</div>
-                <div class="field-value">{{ $nominative->tax_id_number ?? '--' }}</div>
-            </div>
-            <div class="field-row">
-                <div class="field-label">Nama Ibu Kandung</div>
-                <div class="field-colon">:</div>
-                <div class="field-value capitalize">{{ $nominative->mother_name ?? '--' }}</div>
-            </div>
-            <div class="field-row">
-                <div class="field-label">Nama Bapak Kandung</div>
-                <div class="field-colon">:</div>
-                <div class="field-value capitalize">{{ $nominative->father_name ?? '--' }}</div>
-            </div>
-            <div class="field-row">
-                <div class="field-label">Status Perkawinan</div>
-                <div class="field-colon">:</div>
-                <div class="field-value">{{ $nominative->marital_status ?? '--' }}</div>
-            </div>
-            <div class="field-row">
-                <div class="field-label">Nama Istri / Suami</div>
-                <div class="field-colon">:</div>
-                <div class="field-value">{{ $nominative->spouse_name ?? '--' }}</div>
-            </div>
-            <div class="field-row">
-                <div class="field-label">Tgl Lahir Istri/Suami</div>
-                <div class="field-colon">:</div>
-                <div class="field-value">{{ $nominative->spouse_date_of_birth ?? '--' }}</div>
-            </div>
-            <div class="field-row">
-                <div class="field-label">Jumlah Anak</div>
-                <div class="field-colon">:</div>
-                <div class="field-value">{{ $nominative->number_of_children === 0 ? '--' : $nominative->number_of_children }}</div>
-            </div>
-            <div class="field-row">
-                <div class="field-label">Nama Anak Ke-1</div>
-                <div class="field-colon">:</div>
-                <div class="field-value">{{ $nominative->child_1_name ?? '--' }}</div>
-            </div>
-            <div class="field-row">
-                <div class="field-label">Tgl Lahir Anak Ke-1</div>
-                <div class="field-colon">:</div>
-                <div class="field-value">{{ $nominative->child_1_date_of_birth ?? '--' }}</div>
-            </div>
-            <div class="field-row">
-                <div class="field-label">Nama Anak Ke-2</div>
-                <div class="field-colon">:</div>
-                <div class="field-value">{{ $nominative->child_2_name ?? '--' }}</div>
-            </div>
-            <div class="field-row">
-                <div class="field-label">Tgl Lahir Anak Ke-2</div>
-                <div class="field-colon">:</div>
-                <div class="field-value">{{ $nominative->child_2_date_of_birth ?? '--' }}</div>
-            </div>
-            <div class="field-row">
-                <div class="field-label">Nama Anak Ke-3</div>
-                <div class="field-colon">:</div>
-                <div class="field-value">{{ $nominative->child_3_name ?? '--' }}</div>
-            </div>
-            <div class="field-row">
-                <div class="field-label">Tgl Lahir Anak Ke-3</div>
-                <div class="field-colon">:</div>
-                <div class="field-value">{{ $nominative->child_3_date_of_birth ?? '--' }}</div>
-            </div>
-        </div>
-    </div>
+                <td class="gap"></td>
 
-    <!-- Footer: Specimen & Signatures -->
-    <div class="bottom-section">
-        <!-- Specimen Box Left -->
-        <div class="specimen-cell">
-            <table class="specimen-table">
-                <thead>
-                    <tr>
-                        <th colspan="2">SPECIMENT KARYAWAN</th>
-                    </tr>
-                    <tr>
-                        <th>TANDA TANGAN</th>
-                        <th>PARAF</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td></td>
-                        <td></td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+                <td class="label">{{ $r[0] }}</td>
+                <td class="colon">{{ $r[0] ? ':' : '' }}</td>
+                <td class="value {{ $r[2] }}">{{ $r[1] }}</td>
+            </tr>
+        @endfor
+    </table>
 
-        <!-- Signature Right -->
-        <div class="signature-cell">
-            <div class="city-date">Batam, {{ now()->translatedFormat('d F Y') }}</div>
-            <div class="signature-lines"></div>
-            <div class="sig-detail">
-                <div>Nama : {{ $nominative->full_name ?? '' }}</div>
-                <div>Jabatan : {{ $nominative->position ?? '' }}</div>
-            </div>
-        </div>
-    </div>
+    {{-- Specimen & signature --}}
+    <table class="footer">
+        <tr>
+            <td style="width: 48%;">
+                <table class="specimen">
+                    <tr><th colspan="2">SPECIMENT KARYAWAN</th></tr>
+                    <tr><th>TANDA TANGAN</th><th>PARAF</th></tr>
+                    <tr><td></td><td></td></tr>
+                </table>
+            </td>
+            <td style="width: 4%;"></td>
+            <td style="width: 48%;">
+                <div class="city-date">
+                    Batam, {{ now()->locale('id')->translatedFormat('d F Y') }}
+                </div>
+                <div class="sign-line">
+                    <div>Nama : <span class="capitalize">{{ $n->full_name ?? '' }}</span></div>
+                    <div>Jabatan : {{ $n->position ?? '' }}</div>
+                </div>
+            </td>
+        </tr>
+    </table>
 
-    <!-- Notes Bottom Left -->
-    <div class="notes-container">
-        <div><span class="nb">NB:</span> - Harap diisi dengan lengkap dan jelas.</div>
-        <div>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;- Semua kolom wajib diisi dan data kosong dikasih tanda : --</div>
-        <div>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;- Lampirkan fotocopy KK, KTP & NPWP Terbaru</div>
-    </div>
+    {{-- Notes --}}
+    <table class="notes">
+        <tr><td class="nb">NB:</td><td>- Harap diisi dengan lengkap dan jelas.</td></tr>
+        <tr><td></td><td>- Semua kolom wajib diisi dan data kosong dikasih tanda : --</td></tr>
+        <tr><td></td><td>- Lampirkan fotocopy KK, KTP &amp; NPWP Terbaru</td></tr>
+    </table>
 
 </body>
 </html>

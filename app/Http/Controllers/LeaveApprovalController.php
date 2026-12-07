@@ -12,7 +12,9 @@ use App\Models\QuizApproval;
 use App\Models\QuizRequest;
 use App\Models\RebalanceHierarchy;
 use App\Models\RebalanceLeave;
+use App\Models\RebalanceLeaveApprovers;
 use App\Models\User;
+use App\Models\CareerLog;
 use App\Notifications\NotificationApprove;
 use App\Notifications\NotificationReject;
 use Illuminate\Http\Request;
@@ -90,15 +92,18 @@ class LeaveApprovalController extends Controller
                 return $item;
             });
 
-        $rebalances = $scopeQuery(RebalanceLeave::class, 'approved_by', [
-            'rebalanceRequest',
-            'rebalanceApprove',
-            'adjustmentUserData',
+        $rebalances = $scopeQuery(RebalanceLeaveApprovers::class, 'approver_id', [
+            'rebalanceLeaveRequest.rebalanceRequest',
+            'approverId',
         ])->where('status', $status)->latest('created_at')->get()
             ->map(function ($item) {
                 $item->dataType = 'rebalance';
                 return $item;
             });
+
+        // $rebalanceses = RebalanceLeaveApprovers::all();
+
+        // dd($rebalances);
 
         $hierarchies = $scopeQuery(RebalanceHierarchy::class, 'approve_by', [
             'rebalanceRequest',
@@ -179,10 +184,9 @@ class LeaveApprovalController extends Controller
 
     public function approveUpdate(Request $request, $id, NotificationService $notificationService)
     {
-        // dd($request, $id);
         //Mencari User yang terlogin
         $user = Auth::user();
-
+        
         // Mencari approval yang perlu di proses
         $leaveApproval = LeaveApproval::where('id', $id)->with('approver')->firstOrFail();
         // Mencari request yang sedang di proses

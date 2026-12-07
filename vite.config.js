@@ -13,7 +13,7 @@ export default defineConfig({
     server: {
         host: '0.0.0.0', // Tells Vite to listen on all local IPs
         hmr: {
-            host: '192.176.111.16', // Replace with your exact current Wi-Fi IP
+            host: '192.176.111.204', // Replace with your exact current Wi-Fi IP
         },
     },
 });

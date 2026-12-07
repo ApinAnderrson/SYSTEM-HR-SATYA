@@ -41,6 +41,7 @@ class QuizController extends Controller
             'passing_score' => 'required',
             'unique_position' => 'required',
         ]);
+        // dd($request);
 
         Quiz::create([
             'title' => $request['title'],
@@ -50,7 +51,6 @@ class QuizController extends Controller
             'passing_score' => $request['passing_score'],
             'unique_position' => $request['unique_position'],
         ]);
-        // dd($request);
         return back()->with('message', 'Berhasil menambahkan quiz.');
     }
 
@@ -366,6 +366,8 @@ class QuizController extends Controller
                     ->orderByDesc('created_at')
                     ->first();
 
+                // dd($alreadyRequest);
+
                 $quiz = Quiz::where('id', $request->quizId)->first();
 
                 $employeeHierarchy = EmployeeApprovalHierarchy::where('requester_position_name', $user->position_name)->first();
@@ -393,10 +395,19 @@ class QuizController extends Controller
                         ]);
                     }
 
-                    if ($alreadyRequest['status'] === 'accept') {
+                    if ($alreadyRequest['status'] === 'approved') {
+
+                        if ($alreadyRequest['next_exam_date'] === null) {
+                            throw ValidationException::withMessages([
+                                'quiz' => 'Kerjakan quiz terlebih dahulu'
+                            ]);
+                        }
+                    }
+                    if($alreadyRequest['status'] === 'completed        '){
                         $nextExam = Carbon::parse($alreadyRequest['next_exam_date']);
                         $today = Carbon::parse(now());
 
+                        
                         if ($nextExam >= $today) {
                             throw ValidationException::withMessages([
                                 'quiz' => 'Tunggu hingga ' . $nextExam->format('d M Y')

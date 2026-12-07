@@ -1,400 +1,311 @@
-<?php
+@php
+    $user = $leaveRequest->userLeaveRequest;
 
-$parseDate = static function ($value) {
-        if (!$value) return null;
-        try {
-            return \Carbon\Carbon::parse($value);
-        } catch (\Throwable $exception) {
-            return null;
-        }
-    };
-// Example PHP variables to populate the form dynamically
-$kepada = "HR Manager";
-$nama = $leaveRequest->userLeaveRequest->name;
-$jenis_kelamin = $leaveRequest->userLeaveRequest->gender == "pria" ? 'L' : 'P'; // L/P
-$jabatan = $leaveRequest->userLeaveRequest->position_name;
-$hirarki = $leaveRequest->userLeaveRequest->hierarchy;
-$lama_cuti = strlen($leaveRequest->total_days) == 1 ? "0".$leaveRequest->total_days : $leaveRequest->total_days;
-$tgl_cuti_mulai = $leaveRequest->start_date
-        ? \Carbon\Carbon::parse($leaveRequest->start_date)->format('dmY')
-        : ''; 
-$tgl_cuti_sampai = $leaveRequest->return_to_work_date
-        ? \Carbon\Carbon::parse($leaveRequest->return_to_work_date )->format('dmY')
-        : ''; 
-$tgl_efektif = $leaveRequest->return_to_work_date
-        ? \Carbon\Carbon::parse($leaveRequest->return_to_worK_date)->format('dmY')
-        : ''; 
-$keperluan = $leaveRequest->leave_details;
-$alamat = $leaveRequest->userLeaveRequest->address;
-$leaveType = $leaveRequest->leaveType->name;
-$telp = $leaveRequest->userLeaveRequest->num_tlp ?? '-';
-$pengganti_nama = $leaveRequest->substitute->name ?? "-";
-$pengganti_tugas = $leaveRequest->handover_notes ?? "-";
-$tgl_pengajuan = $leaveRequest->submitted_at ? \Carbon\Carbon::parse($leaveRequest->submitted_at)->locale('id')->translatedFormat('j F Y') : '';
-$logoPath = public_path('img/Logo.png');
-$logo = is_file($logoPath)
+    // 6-digit date for the boxes: DDMMYY
+    $digits = fn ($date) => $date ? \Carbon\Carbon::parse($date)->format('dmy') : '';
+
+    $nama            = $user->name ?? '';
+    $jenis_kelamin   = strtolower($user->gender ?? '') === 'pria' ? 'L' : 'P';
+    $hirarki         = $user->hierarchy ?? '';
+    $lama_cuti       = str_pad((string) $leaveRequest->total_days, 2, '0', STR_PAD_LEFT);
+    $tgl_cuti_mulai  = $digits($leaveRequest->start_date);
+    $tgl_cuti_sampai = $digits($leaveRequest->return_to_work_date);
+    $tgl_efektif     = $digits($leaveRequest->return_to_work_date);
+    $keperluan       = $leaveRequest->leave_details ?? '';
+    $alamat          = $user->address ?? '';
+    $telp            = $user->num_tlp ?? '-';
+    $pengganti_nama  = $leaveRequest->substitute->name ?? '-';
+    $pengganti_tugas = $leaveRequest->handover_notes ?? '-';
+    $leaveType       = strtolower(trim($leaveRequest->leaveType->name ?? ''));
+    $tgl_pengajuan   = $leaveRequest->submitted_at
+        ? \Carbon\Carbon::parse($leaveRequest->submitted_at)->locale('id')->translatedFormat('j F Y')
+        : '';
+
+    $logoPath = public_path('img/Logo.png');
+    $logo = is_file($logoPath)
         ? 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath))
         : null;
-// dd($lama_cuti)
-?>
+
+    // Leave types: [value in DB, label]
+    $typesLeft = [
+        ['tahunan',    'Cuti Tahunan'],
+        ['ibadah',     'Cuti Menunaikan Ibadah Haji'],
+        ['melahirkan', 'Cuti Melahirkan'],
+        ['keguguran',  'Cuti Keguguran'],
+    ];
+    $typesRight = [
+        ['pernikahan karyawan',        'Cuti Pernikahan Karyawan'],
+        ['pernikahan keluarga',        'Cuti Pernikahan Keluarga'],
+        ['meninggal anggota keluarga', 'Cuti Meninggalnya Anggota Keluarga'],
+        ['lainnya',                    'Lainnya'],
+    ];
+
+    // Signature columns: [title, QR image, approval]
+    $signers = [
+        ['Direkomendasi', $qrCodeRecommend    ?? null, $leaveApprovals[0] ?? null],
+        ['Diketahui',     $qrCodeAcknowledged ?? null, $leaveApprovals[1] ?? null],
+        ['Disetujui',     $qrCodeApproved     ?? null, $leaveApprovals[2] ?? null],
+    ];
+@endphp
 <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
     <title>Form Pengajuan Cuti</title>
     <style>
-        @page {size: A4 landscape; margin: 8mm;}
-        body {
-            font-family: Arial, sans-serif;
-            font-size: 11px;
-            color: #000;
-        }
-        .container {
-            width: 100%;
-        }
-        table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-        .header-table td {
-            border-bottom: 2px solid #000;
-        }
-        .header-title {
-            font-size: 16px;
-            font-weight: bold;
+        @page { size: A4 landscape; margin: 8mm 10mm; }
+
+        * { font-family: Helvetica, Arial, sans-serif; font-size: 10.5px; color: #000; }
+        body { margin: 0; }
+        table { width: 100%; border-collapse: collapse; }
+        td, th { padding: 0; vertical-align: middle; }
+
+        /* Header */
+        .header td { border-bottom: 2px solid #000; padding-bottom: 6px; }
+        .header .logo-cell { width: 25%; }
+        .header .title { width: 50%; text-align: center; font-size: 16px; font-weight: bold; }
+        .brand-name { font-size: 15px; font-weight: bold; color: #D32F2F; }
+        .brand-subtitle { font-size: 9px; font-weight: bold; color: #F57C00; }
+
+        /* Form fields */
+        .form { margin: 8px 0; table-layout: fixed; }
+        .form > tbody > tr > td { padding: 3px 4px; }
+        .form .label { width: 20%; }
+        .form .colon { width: 2%; text-align: center; }
+        .form .line { border-bottom: 1px solid #000; }
+        .form .mid-label { text-align: right; padding-right: 6px; }
+        .capitalize { text-transform: capitalize; }
+
+        /* Digit boxes */
+        .digits { width: auto; }
+        .digits td { width: 6mm; height: 6mm; border: 1px solid #000; text-align: center; font-weight: bold; }
+        .digits td.sep { border: 0; width: auto; padding: 0 8px; font-weight: normal; }
+
+        /* Leave type checkboxes */
+        .types { border: 1px solid #000; }
+        .types .head { text-align: center; border-bottom: 1px solid #000; padding: 4px; }
+        .types .col { width: 50%; padding: 5px 8px; vertical-align: top; }
+        .checks { border-collapse: separate; border-spacing: 0 3px; }
+        .checks td { height: 4mm; padding: 0; vertical-align: middle; }
+        .checks td.box {
+            width: 4mm;
+            border: 1px solid #000;
             text-align: center;
+            font-family: DejaVu Sans, sans-serif;
+            font-size: 9px;
         }
-        .form-table {
-            margin-top: 10px;
-            margin-bottom: 10px;
-        }
-        .form-table td {
-            padding: 4px;
-            vertical-align: middle;
-        }
-        .label-col {
-            width: 25%;
-        }
-        .colon {
-            width: 2%;
-            text-align: center;
-        }
-        .underline {
-            border-bottom: 1px solid #000;
-        }
-        .box-input {
-            display: inline-block;
-            border: 1px solid #000;
-            width: 20px;
-            height: 15px;
-            text-align: center;
-            vertical-align: middle;
-        }
-        .section-border {
-            border: 1px solid #000;
-        }
-        .checkbox-table td {
-            padding: 5px;
-            vertical-align: middle;
-        }
-        .square {
-            display: inline-block;
-            width: 12px;
-            height: 12px;
-            border: 2px solid #000;
-            margin-right: 5px;
-            vertical-align: middle;
-        }
-        .sig-table {
-            text-align: left;
-            border-top: 2px solid #000;
-        }
-        .sig-table th, .sig-table td {
-            border: 1px solid #000;
-            padding: 5px;
-            vertical-align: top;
-        }
-        .sig-box {
-            height: 60px;
-            align-items:center;
-            text-align:center;
-        }
-        .hr-table {
-            border-top: 2px solid #000;
-        }
-        .hr-table td {
-            border: 1px solid #000;
-            padding: 5px;
-            vertical-align: top;
-        }
-        .digits td { padding: 0; height: 7mm; border: 1.3pt solid #000; text-align: center; }
-        td.inline-label{border: 0pt; text-align: center; }
+        .checks td.check-label { padding-left: 6px; }
+        .blank-line { display: inline-block; width: 45mm; border-bottom: 1px solid #000; }
+
+        /* Signatures */
+        .date { margin: 6px 0 3px; }
+        .sig { table-layout: fixed; }
+        .sig th, .sig td { border: 1px solid #000; padding: 4px; }
+        .sig th { font-weight: normal; text-align: center; }
+        .sig .qr { height: 24mm; text-align: center; }
+        .sig .qr img { width: 20mm; height: 20mm; }
+        .sig .who { vertical-align: top; height: 9mm; }
+
+        /* HR section */
+        .hr { margin-top: 6px; width: 45%; }
+        .hr td { border: 1px solid #000; padding: 4px; }
+        .hr .k { width: 55%; border-right: 0; }
+        .hr .v { border-left: 0; }
+        .small-box { width: auto; }
+        .small-box td { border: 1px solid #000; width: 8mm; height: 5mm; padding: 0; }
+        .small-box td.txt { border: 0; width: auto; padding-left: 5px; }
     </style>
 </head>
 <body>
 
-<div class="container">
-    <!-- Header -->
-    <table class="header-table">
+    {{-- Header --}}
+    <table class="header">
         <tr>
-            <td style="">
+            <td class="logo-cell">
                 @if ($logo)
-                    <img src="{{ $logo }}" alt="PT. BPR SATYA Mitra Andalan" style="width:150px; height:auto;">
+                    <img src="{{ $logo }}" alt="PT. BPR SATYA Mitra Andalan" style="width: 140px;">
                 @else
                     <div class="brand-name">PT. BPR SATYA</div>
                     <div class="brand-subtitle">Mitra Andalan</div>
                 @endif
             </td>
-            <td style="width: 100%;" class="header-title">
-                FORM PENGAJUAN CUTI
-            </td>
+            <td class="title">FORM PENGAJUAN CUTI</td>
+            <td style="width: 25%;"></td>
         </tr>
     </table>
 
-    <!-- Applicant Information -->
-    <table class="form-table">
+    {{-- Applicant information --}}
+    <table class="form">
+        <colgroup>
+            <col style="width: 20%">
+            <col style="width: 2%">
+            <col style="width: 43%">
+            <col style="width: 13%">
+            <col style="width: 22%">
+        </colgroup>
         <tr>
-            <td class="label-col">Kepada</td>
+            <td class="label">Kepada</td>
             <td class="colon">:</td>
-            <td colspan="3" class="underline" style="text-transform:capitalize">
-                {{-- <?= $kepada ?> --}}
-                Direksi
-            </td>
+            <td colspan="3" class="line">Direksi</td>
         </tr>
         <tr>
-            <td>Nama</td>
+            <td class="label">Nama</td>
             <td class="colon">:</td>
-            <td style="width: 45%; text-transform:capitalize;" class="underline"><?= $nama ?></td>
-            <td style="width: 10%; text-align: right;">
-                @if ($jenis_kelamin == 'P')
+            <td class="line capitalize">{{ $nama }}</td>
+            <td class="mid-label">
+                {{-- Strike through the gender that does NOT apply --}}
+                @if ($jenis_kelamin === 'L')
                     L / <s>P</s>
-                @elseif ($jenis_kelamin == 'L')
-                    <s>L</s> / P
                 @else
-                    L / P
+                    <s>L</s> / P
                 @endif
-                &nbsp; Jabatan</td>
-            <td style="width: 25%; text-transform:capitalize;" class="underline"><?= $hirarki ?></td>
+                &nbsp; Jabatan
+            </td>
+            <td class="line capitalize">{{ $hirarki }}</td>
         </tr>
         <tr>
-            <td>Lama Cuti</td>
+            <td class="label">Lama Cuti</td>
             <td class="colon">:</td>
             <td colspan="3">
-                <table class="">
-                    <colgroup><col style="width:16.2%"><col style="width:8%"><col style="width:75.8%"></colgroup>
+                <table class="digits">
                     <tr>
-                        <td>
-                            <table class="digits">
-                                <tr>
-                                    @for ($i = 0; $i < 2; $i++)
-                                        <td>
-                                            {{ $lama_cuti[$i] ?? '' }}
-                                        </td>
-                                    @endfor
-                                </tr>
-                            </table>
-                        </td>
-                        <td class="inline-label">Hari</td>
+                        @for ($i = 0; $i < 2; $i++)
+                            <td>{{ $lama_cuti[$i] ?? '' }}</td>
+                        @endfor
+                        <td class="sep">Hari</td>
                     </tr>
                 </table>
             </td>
         </tr>
         <tr>
-            <td>Tanggal Cuti</td>
+            <td class="label">Tanggal Cuti</td>
             <td class="colon">:</td>
             <td colspan="3">
-                <table class="">
-                    <colgroup><col style="width:46%"><col style="width:8%"><col style="width:46%"></colgroup>
+                <table class="digits">
                     <tr>
-                        <td>
-                            <table class="digits">
-                                <tr>
-                                    @for ($i = 0; $i < 6; $i++)
-                                        <td>
-                                            {{ $tgl_cuti_mulai[$i] ?? '' }}
-                                        </td>
-                                    @endfor
-                                </tr>
-                            </table>
-                        </td>
-                        <td class="inline-label">S/D</td>
-                        <td>
-                            <table class="digits">
-                                <tr>
-                                    @for ($i = 0; $i < 6; $i++)
-                                        <td>
-                                            {{ $tgl_cuti_sampai[$i] ?? '' }}
-                                        </td>
-                                    @endfor
-                                </tr>
-                            </table>
-                        </td>
+                        @for ($i = 0; $i < 6; $i++)
+                            <td>{{ $tgl_cuti_mulai[$i] ?? '' }}</td>
+                        @endfor
+                        <td class="sep">S/D</td>
+                        @for ($i = 0; $i < 6; $i++)
+                            <td>{{ $tgl_cuti_sampai[$i] ?? '' }}</td>
+                        @endfor
                     </tr>
                 </table>
             </td>
         </tr>
         <tr>
-            <td>Tanggal Efektif Bekerja</td>
+            <td class="label">Tanggal Efektif Bekerja</td>
             <td class="colon">:</td>
-            <td colspan="3" class="underline">
-                <table class="">
-                    <colgroup><col style="width:46%"><col style="width:8%"><col style="width:46%"></colgroup>
+            <td colspan="3">
+                <table class="digits">
                     <tr>
-                        <td>
-                            <table class="digits">
-                                <tr>
-                                    @for ($i = 0; $i < 6; $i++)
-                                        <td>
-                                            {{ $tgl_efektif[$i] ?? '' }}
-                                        </td>
-                                    @endfor
-                                </tr>
-                            </table>
-                        </td>
+                        @for ($i = 0; $i < 6; $i++)
+                            <td>{{ $tgl_efektif[$i] ?? '' }}</td>
+                        @endfor
                     </tr>
                 </table>
             </td>
         </tr>
         <tr>
-            <td>Keperluan Cuti</td>
+            <td class="label">Keperluan Cuti</td>
             <td class="colon">:</td>
-            <td colspan="3" class="underline"><?= $keperluan ?></td>
+            <td colspan="3" class="line">{{ $keperluan }}</td>
         </tr>
         <tr>
-            <td>Alamat yang bisa dihubungi</td>
+            <td class="label">Alamat yang bisa dihubungi</td>
             <td class="colon">:</td>
-            <td class="underline"><?= $alamat ?></td>
-            <td style="text-align: right;">TELP</td>
-            <td class="underline"><?= $telp ?></td>
+            <td class="line">{{ $alamat }}</td>
+            <td class="mid-label">TELP</td>
+            <td class="line">{{ $telp }}</td>
         </tr>
         <tr>
-            <td colspan="5" style="padding-top: 10px;">Selama Cuti, Pengganti adalah :</td>
+            <td colspan="5" style="padding-top: 8px;">Selama Cuti, Pengganti adalah :</td>
         </tr>
         <tr>
-            <td>Nama / Jabatan</td>
+            <td class="label">Nama / Jabatan</td>
             <td class="colon">:</td>
-            <td class="underline" style="text-transform: capitalize;"><?= $pengganti_nama ?></td>
-            <td style="text-align: right;">TUGAS</td>
-            <td class="underline"><?= $pengganti_tugas ?></td>
+            <td class="line capitalize">{{ $pengganti_nama }}</td>
+            <td class="mid-label">TUGAS</td>
+            <td class="line">{{ $pengganti_tugas }}</td>
         </tr>
     </table>
 
-    <!-- Leave Type Selection -->
-    <table class="checkbox-table section-border">
+    {{-- Leave type --}}
+    <table class="types">
         <tr>
-            <td colspan="2" style="text-align: center; border-bottom: 1px solid #000;">
-                Beri Tanda <strong>&radic;</strong> pada Rincian cuti berikut
+            <td colspan="2" class="head">
+                Beri Tanda <strong style="font-family: DejaVu Sans, sans-serif;">&#10003;</strong> pada Rincian cuti berikut
             </td>
         </tr>
         <tr>
-            <td style="width: 50%;">
-                <div style="margin-bottom: 4px;">
-                    <input type="checkbox" {{ $leaveType == 'tahunan' ? 'checked' : '' }} style="background-color: #000; accent-color: #000; width: 4mm; height: 4mm; border-radius: 0;"> Cuti Tahunan
-                </div>
-                <div style="margin-bottom: 4px;">
-                    <input type="checkbox" {{ $leaveType == 'ibadah' ? 'checked' : '' }} style="background-color: #000; accent-color: #000; width: 4mm; height: 4mm; border-radius: 0;"> Cuti Menunaikan Ibadah Haji
-                </div>
-                <div style="margin-bottom: 4px;">
-                    <input type="checkbox" {{ $leaveType == 'melahirkan' ? 'checked' : '' }} style="background-color: #000; accent-color: #000; width: 4mm; height: 4mm; border-radius: 0;"> Cuti Melahirkan
-                </div>
-                <div>
-                    <input type="checkbox" {{ $leaveType == 'keguguran' ? 'checked' : '' }} style="background-color: #000; accent-color: #000; width: 4mm; height: 4mm; border-radius: 0;"> Cuti Keguguran
-                </div>
-            </td>
-            <td style="width: 50%;">
-                <div style="margin-bottom: 4px;">
-                    <input type="checkbox" {{ $leaveType == 'pernikahan karyawan' ? 'checked' : '' }} style="background-color: #000; accent-color: #000; width: 4mm; height: 4mm; border-radius: 0;"> Cuti Pernikahan Karyawan
-                </div>
-                <div style="margin-bottom: 4px;">
-                    <input type="checkbox" {{ $leaveType == 'pernikahan keluarga' ? 'checked' : '' }} style="background-color: #000; accent-color: #000; width: 4mm; height: 4mm; border-radius: 0;"> Cuti Pernikahan Keluarga
-                </div>
-                <div style="margin-bottom: 4px;">
-                    <input type="checkbox" {{ $leaveType == 'meninggal anggota keluarga' ? 'checked' : '' }} style="background-color: #000; accent-color: #000; width: 4mm; height: 4mm; border-radius: 0;"> Cuti Meninggalnya Anggota Keluarga
-                </div>
-                <div>
-                    <input type="checkbox" {{ $leaveType == 'lainnya' ? 'checked' : '' }} style="background-color: #000; accent-color: #000; width: 4mm; height: 4mm; border-radius: 0;"> Lainnya <span style="display:inline-block; border-bottom:1px solid #000; width:150px;"></span>
-                </div>
-            </td>
+            @foreach ([$typesLeft, $typesRight] as $types)
+                <td class="col">
+                    <table class="checks">
+                        @foreach ($types as [$value, $label])
+                            <tr>
+                                <td class="box">{!! $leaveType === $value ? '&#10003;' : '&nbsp;' !!}</td>
+                                <td class="check-label">
+                                    {{ $label }}
+                                    @if ($value === 'lainnya')
+                                        <span class="blank-line">&nbsp;</span>
+                                    @endif
+                                </td>
+                            </tr>
+                        @endforeach
+                    </table>
+                </td>
+            @endforeach
         </tr>
     </table>
 
-    <!-- Signatures -->
-    <div style="margin-top: 5px;">Batam, <?= $tgl_pengajuan ?></div>
-    <table class="sig-table" cellspacing="0">
+    {{-- Signatures --}}
+    <div class="date">Batam, {{ $tgl_pengajuan }}</div>
+    <table class="sig">
         <tr>
-            <th style="width: 25%; text-align: center; font-weight: normal;">Pemohon</th>
-            <th style="width: 25%; text-align: center; font-weight: normal;">Direkomendasi</th>
-            <th style="width: 25%; text-align: center; font-weight: normal;">Diketahui</th>
-            <th style="width: 25%; text-align: center; font-weight: normal;">Disetujui</th>
+            <th>Pemohon</th>
+            @foreach ($signers as [$title])
+                <th>{{ $title }}</th>
+            @endforeach
         </tr>
         <tr>
-            <td class="sig-box">
-                                <img
-                                    src="{{ $qrCodeRequester }}"
-                                    alt="QR Code"
-                                    style="width: 20mm; height: 20mm;"
-                                >
-            </td>
-            <td class="sig-box">
-                @if ($leaveApprovals[0]->status === 'approved')
-                    <img
-                        src="{{ $qrCodeRecommend ?? '' }}"
-                        alt="QR Code"
-                        style="width: 20mm; height: 20mm;"
-                    >
+            <td class="qr">
+                @if (!empty($qrCodeRequester))
+                    <img src="{{ $qrCodeRequester }}" alt="QR Code">
                 @endif
             </td>
-            <td class="sig-box">
-                @if ($leaveApprovals[1]->status === 'approved')
-                    <img
-                        src="{{ $qrCodeAcknowledged ?? '' }}"
-                        alt="QR Code"
-                        style="width: 20mm; height: 20mm;"
-                    >
-                @endif
-            </td>
-            <td class="sig-box">
-                @if ($leaveApprovals[2]->status === 'approved')
-                    <img
-                        src="{{ $qrCodeApproved ?? '' }}"
-                        alt="QR Code"
-                        style="width: 20mm; height: 20mm;"
-                    >
-                @endif
-            </td>
+            @foreach ($signers as [$title, $qr, $approval])
+                <td class="qr">
+                    @if ($approval?->status === 'approved' && $qr)
+                        <img src="{{ $qr }}" alt="QR Code">
+                    @endif
+                </td>
+            @endforeach
         </tr>
         <tr>
-            <td style="text-transform: capitalize;">Nama : <?= $nama ?><br>Jabatan : <?= $hirarki ?></td>
-            <td style="text-transform: capitalize;">Nama : {{ $leaveApprovals[0]->approver->name }}<br>Jabatan : {{ $leaveApprovals[0]->approver->position_name }}</td>
-            <td style="text-transform: capitalize;">Nama : {{ $leaveApprovals[1]->approver->name }}<br>Jabatan : {{ $leaveApprovals[1]->approver->position_name }}</td>
-            <td style="text-transform: capitalize;">Nama : {{ $leaveApprovals[2]->approver->name }}<br>Jabatan : {{ $leaveApprovals[2]->approver->position_name }}</td>
+            <td class="who capitalize">Nama : {{ $nama }}<br>Jabatan : {{ $hirarki }}</td>
+            @foreach ($signers as [$title, $qr, $approval])
+                <td class="who capitalize">
+                    Nama : {{ $approval?->approver?->name ?? '' }}<br>
+                    Jabatan : {{ $approval?->approver?->position_name ?? '' }}
+                </td>
+            @endforeach
         </tr>
     </table>
 
-    <!-- HR Department Section -->
-    <table class="hr-table" cellspacing="0">
-        <tr>
-            {{-- <td colspan="2" style="border-bottom: 0; padding-bottom: 0;">Diisi Oleh Human Resource Dept :</td>
-            <td rowspan="4" style="width: 35%;">Keterangan :</td>
-            <td rowspan="3" style="width: 25%; text-align: center; vertical-align: top;">HRD</td> --}}
-        </tr>
-        <tr>
-            <td style="width: 25%; border-top: 0; border-right: 0;">Sisa Cuti Tahunan</td>
-            <td style="width: 15%; border-top: 0; border-left: 0;">: <span class="box-input" style="width: 30px;"></span><span class="box-input" style="width: 30px; border-left:0pt;"></span> Hari</td>
-        </tr>
-        <tr>
-            <td style="border-right: 0;">Lama Cuti</td>
-            <td style="border-left: 0;">: 
-                <span class="box-input" style="width: 30px;"></span><span class="box-input" style="width: 30px; border-left:0pt;"></span> Hari
-            </td>
-        </tr>
-        <tr>
-            <td style="border-right: 0;">Total Sisa Cuti Tahunan</td>
-            <td style="border-left: 0;">: <span class="box-input" style="width: 30px;"></span><span class="box-input" style="width: 30px; border-left:0pt;"></span> Hari</td>
-            {{-- <td>Nama :<br><br>Tanggal :</td> --}}
-        </tr>
+    {{-- HR section --}}
+    <table class="hr">
+        @foreach (['Sisa Cuti Tahunan', 'Lama Cuti', 'Total Sisa Cuti Tahunan'] as $hrLabel)
+            <tr>
+                <td class="k">{{ $hrLabel }}</td>
+                <td class="v">
+                    <table class="small-box">
+                        <tr><td></td><td></td><td class="txt">Hari</td></tr>
+                    </table>
+                </td>
+            </tr>
+        @endforeach
     </table>
-</div>
 
 </body>
 </html>

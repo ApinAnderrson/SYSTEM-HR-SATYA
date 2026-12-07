@@ -32,17 +32,15 @@ class LeaveRequestController extends Controller
 
             'holidays' => $holidays,
 
-            'leaveTypes' => leave_types::query()
-                ->select('id', 'name')
-                ->get(),
+            'leaveTypes' => leave_types::all(),
         ]);
     }
 
     public function store(Request $request, NotificationService $notificationService)
     {
         $data = $request->validate([
-            'user_id' => ['required', 'array'],
-            'user_id.id' => ['required', 'exists:users,id'],
+            'user_id' => ['required'],
+            // 'user_id.id' => ['required', 'exists:users,id'],
 
             'leave_type_id' => ['required', 'exists:leave_types,id'],
             'total_days' => ['required', 'integer', 'min:1'],
@@ -56,25 +54,42 @@ class LeaveRequestController extends Controller
         ]);
 
         // (Opsional) $leaveType bisa digunakan jika nanti butuh validasi kuota cuti
-        $leaveType = leave_types::where('id', $request->leave_type_id)->first();
-
+        
+        
+        
         try {
             DB::transaction(function () use ($data, $notificationService) {
+                $leaveType = leave_types::where('id', $data['leave_type_id'])->first();
+        
+                if($leaveType->name !== 'tahunan') {
+                    $leaveRequestTotalDays = $data['total_days'];
+                    $leaveQuotaDays = $leaveType->days;
+                    // dd($leaveRequestTotalDays, $leaveQuotaDays);
+                    if($leaveRequestTotalDays > $leaveQuotaDays) {
+                        throw ValidationException::withMessages([
+                            'total_days' => 'Jumlah hari cuti melebihi cuti yang seharusnya yang tersedia.',
+                        ]);
+                    }
+                }
+
+
                 $employee = User::query()
-                    ->whereKey($data['user_id']['id'])
+                    ->whereKey($data['user_id'])
                     ->where('is_active', true)
                     ->first();
+
 
                 if (!$employee) {
                     throw ValidationException::withMessages([
                         'user_id' => 'Karyawan tidak ditemukan atau sudah tidak aktif.',
                     ]);
                 }
+                
 
                 $stage = strtolower(trim((string) $employee->hierarchy));
 
                 // Direksi dan admin tidak melalui alur persetujuan.
-                $isAutoApproved = in_array($stage, ['direksi', 'admin'], true);
+                $isAutoApproved = in_array($stage, ['direksi'], true);
 
                 // FIX 1: Inisialisasi awal variabel $approvers agar aman digunakan di bawah
                 $approvers = collect();
@@ -91,6 +106,8 @@ class LeaveRequestController extends Controller
                         )
                         ->first();
 
+                    // dd($hierarchy);
+
                     if (!$hierarchy) {
                         throw ValidationException::withMessages([
                             'approval' => 'Jalur persetujuan karyawan belum diatur.',
@@ -100,7 +117,7 @@ class LeaveRequestController extends Controller
                     // Urutan kandidat mengikuti jabatan pengaju.
                     // Pastikan di sini kolom database director_1, director_2, dll. tidak tertukar/ganda
                     $candidates = match ($stage) {
-                        'staff', 'individu' => [
+                        'admin', 'staff', 'individu' => [
                             [
                                 'id' => $hierarchy->kabag_user_id,
                                 'stage' => 'kabag',
@@ -179,6 +196,14 @@ class LeaveRequestController extends Controller
                     }
                 }
 
+                if (!$isAutoApproved && $approvers->isNotEmpty()) {
+                    $firstApproverId = $approvers->first()['id'];
+                    $approverUser = User::find($firstApproverId);
+                    // dd($approverUser);
+
+                    $notificationService->sendLeaveRequestNotification($approverUser, $data, $employee);
+                }
+
                 $leaveRequest = LeaveRequest::create([
                     'user_id' => $employee->id,
                     'leave_type_id' => $data['leave_type_id'],
@@ -208,12 +233,7 @@ class LeaveRequestController extends Controller
                     ]);
                 }
 
-                if (!$isAutoApproved && $approvers->isNotEmpty()) {
-                    $firstApproverId = $approvers->first()['id'];
-                    $approverUser = User::find($firstApproverId);
-
-                    $notificationService->sendLeaveRequestNotification($approverUser, $data, $employee);
-                }
+                
             });
 
             return back()->with(

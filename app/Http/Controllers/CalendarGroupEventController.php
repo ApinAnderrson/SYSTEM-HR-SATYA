@@ -78,4 +78,21 @@ class CalendarGroupEventController extends Controller
 
         return redirect()->back()->with('success', 'Group updated successfully.');
     }
+
+    public function destroy($id)
+    {
+        // Use DB Transaction to ensure data consistency
+        DB::transaction(function () use ($id) {
+            // 1. Delete all members associated with this group
+            // $calendarMember = CalendarGroupMember::where('group_id', $id)->get();
+            // $calendarGroupEvent = CalendarGroupEvent::where('id', $id)->get();
+            // dd($calendarMember, $calendarGroupEvent);
+            CalendarGroupMember::where('group_id', $id)->delete();
+
+            // 2. Delete the group itself
+            CalendarGroupEvent::where('id', $id)->delete();
+        });
+
+        return redirect()->back()->with('success', 'Group deleted successfully.');
+    }
 }

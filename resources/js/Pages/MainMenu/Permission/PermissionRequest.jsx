@@ -510,7 +510,7 @@ export default function PermissionRequest({
                                             </p>
                                         </div>
                                     </div>
-
+{/* 
                                     <div className="flex items-center justify-between border-t border-neutral-100 pt-4">
                                         <span className="text-neutral-500">
                                             Total durasi
@@ -518,7 +518,7 @@ export default function PermissionRequest({
                                         <span className="rounded-full bg-[#F0C653]/20 px-3 py-1 font-semibold text-[#80630C]">
                                             {totalDays} hari
                                         </span>
-                                    </div>
+                                    </div> */}
                                 </div>
                             </div>
 

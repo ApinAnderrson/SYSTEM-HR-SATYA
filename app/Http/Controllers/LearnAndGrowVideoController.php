@@ -37,4 +37,29 @@ class LearnAndGrowVideoController extends Controller
 
         return back()->with('message', 'Berhasil menginput video.');
     }
+
+    public function update(Request $request, $video)
+    {
+        $validated = $request->validate([
+            'title'       => ['required', 'string', 'max:255'],
+            'description' => ['required', 'string', 'max:255'],
+            'video_url'   => ['required', 'url', 'max:255'],
+            'category'    => ['required', 'string', 'max:255'],
+        ]);
+
+        // dd($validated);
+
+        $videoDetails = LearnAndGrowVideo::findOrFail($video);
+
+        $videoDetails->update($validated);
+
+        return back()->with('success', 'Video berhasil diperbarui.');
+    }
+
+    public function destroy(LearnAndGrowVideo $video)
+    {
+        $video->delete();
+
+        return back()->with('success', 'Video berhasil dihapus.');
+    }
 }

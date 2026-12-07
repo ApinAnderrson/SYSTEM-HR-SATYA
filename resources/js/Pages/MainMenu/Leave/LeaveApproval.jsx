@@ -1,7 +1,6 @@
 import AvatarDisplay from "@/Components/reusable/Avatar";
 import AuthenticatedLayout from "@/Layouts/AuthenticatedLayout";
 import { Head, router, usePage } from "@inertiajs/react";
-import axios from "axios";
 import { ArrowRight, Check } from "lucide-react";
 import React, { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -134,13 +133,13 @@ const ACTION_CONFIG = {
     quizRequest: {
         approve: {
             url: (id) => `/persetujuan-pengajuan-kuis/${encodeURIComponent(id)}`,
-            message: "Berhasil menyetujui lembur.",
-            error: "Gagal menyetujui lembur.",
+            message: "Berhasil menyetujui pengajuan kuis.",
+            error: "Gagal menyetujui pengajuan kuis.",
         },
         reject: {
             url: (id) => `/penolakan-pengajuan-kuis/${encodeURIComponent(id)}`,
-            message: "Berhasil menolak lembur.",
-            error: "Gagal menolak lembur.",
+            message: "Berhasil menolak pengajuan kuis.",
+            error: "Gagal menolak pengajuan kuis.",
         },
     },
 };
@@ -288,7 +287,8 @@ const ApprovalCard = memo(function ApprovalCard({ item, isDireksi, onSelect }) {
     }
 
     if (item.dataType === "rebalance") {
-        const req = item.rebalance_request;
+        const req = item.rebalance_leave_request;
+        const reqUser = item.rebalance_leave_request?.rebalance_request;
         return (
             <div
                 onClick={() => onSelect(item)}
@@ -297,16 +297,16 @@ const ApprovalCard = memo(function ApprovalCard({ item, isDireksi, onSelect }) {
                 <div className="flex items-start justify-between gap-4">
                     <div className="flex min-w-0 items-center gap-3">
                         <AvatarDisplay
-                            employeeName={req?.name ?? "Karyawan"}
+                            employeeName={reqUser?.name ?? "Karyawan"}
                             className="h-11 w-11 shrink-0 text-sm"
                         />
                         <div className="min-w-0">
                             <p className="truncate font-semibold capitalize text-slate-900">
-                                {req?.name ?? "Karyawan"}
+                                {reqUser?.name ?? "Karyawan"}
                             </p>
                             <p className="mt-0.5 truncate text-xs capitalize text-slate-500">
-                                {req?.position_name ?? "—"} ·{" "}
-                                {req?.office ?? "—"}
+                                {reqUser?.position_name ?? "—"} ·{" "}
+                                {reqUser?.office ?? "—"}
                             </p>
                         </div>
                     </div>
@@ -327,9 +327,9 @@ const ApprovalCard = memo(function ApprovalCard({ item, isDireksi, onSelect }) {
                                     Jenis
                                 </p>
                                 <p className="mt-1 font-semibold capitalize text-slate-900">
-                                    {item.type === "Reset"
+                                    {req?.type === "Reset"
                                         ? "Reset Cuti"
-                                        : item.type}
+                                        : req?.type}
                                 </p>
                             </div>
                             <div>
@@ -337,9 +337,9 @@ const ApprovalCard = memo(function ApprovalCard({ item, isDireksi, onSelect }) {
                                     Jabatan
                                 </p>
                                 <p className="mt-1 font-semibold capitalize text-slate-900">
-                                    {item.hierarchy === "all"
+                                    {req?.hierarchy === "all"
                                         ? "Semua"
-                                        : item.hierarchy}
+                                        : req?.hierarchy}
                                 </p>
                             </div>
                             <div>
@@ -347,21 +347,21 @@ const ApprovalCard = memo(function ApprovalCard({ item, isDireksi, onSelect }) {
                                     Target
                                 </p>
                                 <p className="mt-1 font-semibold capitalize text-slate-900">
-                                    {item.adjustment_user === "all"
+                                    {req?.adjustment_user === "all"
                                         ? "Semua"
-                                        : item.adjustment_user_data?.name}
+                                        : req?.adjustment_user_data?.name}
                                 </p>
                             </div>
                         </div>
                         <div className="shrink-0 text-right">
                             <p className="text-[11px] font-bold uppercase tracking-wider text-rose-400">
-                                {item.adjustment_user === "all" &&
-                                item.hierarchy === "all"
+                                {req?.adjustment_user === "all" &&
+                                req?.hierarchy === "all"
                                     ? "Penyesuaian"
                                     : "Menjadi"}
                             </p>
                             <p className="mt-1 font-semibold text-slate-900">
-                                {item.amount} hari
+                                {req?.amount} hari
                             </p>
                         </div>
                     </div>
@@ -655,7 +655,6 @@ const ApprovalCard = memo(function ApprovalCard({ item, isDireksi, onSelect }) {
     if (item.dataType === "quizRequest") {
         const req = item.quiz_request_id;
         const emp = req?.user_id_details;
-        console.log(item, req, emp)
         return (
             <div
                 onClick={() => onSelect(item)}
@@ -705,19 +704,6 @@ const ApprovalCard = memo(function ApprovalCard({ item, isDireksi, onSelect }) {
                         </span>
                     </p>
                     <div className="flex flex-wrap items-center gap-2">
-                        <button
-                            type="button"
-                            onClick={(e) =>
-                                handlePdfClick(
-                                    e,
-                                    "overtime-requests.pdf",
-                                    req?.id,
-                                )
-                            }
-                            className="inline-flex items-center rounded-lg border border-teal-200 bg-white px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
-                        >
-                            Export Data
-                        </button>
                         <span className="inline-flex items-center gap-1 rounded-lg bg-teal-600 px-3 py-2 text-sm font-semibold text-white">
                             Lihat detail →
                         </span>
@@ -866,39 +852,44 @@ export default function LeaveApproval({ approvals, counts, filters }) {
 
     // Protected action execution[cite: 1]
     const handleAction = useCallback(
-        (actionType) => {
-            if (!selected || !selected.id) return;
+    (actionType) => {
+        if (!selected || !selected.id) return;
 
-            let target = ACTION_CONFIG[selected.dataType];
-            if (selected.dataType === "rebalance") {
-                const isAll =
-                    selected.adjustment_user === "all" &&
-                    selected.hierarchy === "all";
-                target = isAll
-                    ? target.all
-                    : selected.adjustment_user === "all"
-                      ? target.rebalance
-                      : target.employee;
-            }
+        let target = ACTION_CONFIG[selected.dataType];
+        if (selected.dataType === "rebalance") {
+            const req = selected.rebalance_leave_request;
+            const isAll =
+                req?.adjustment_user === "all" &&
+                req?.hierarchy === "all";
+            target = isAll
+                ? target.all
+                : req?.adjustment_user === "all"
+                  ? target.rebalance
+                  : target.employee;
+        }
 
-            const config = target?.[actionType];
-            if (!config) return;
+        const config = target?.[actionType];
+        if (!config) return;
 
-            router.put(
-                config.url(selected.id),
-                {},
-                {
-                    preserveScroll: true,
-                    onSuccess: () => {
-                        setSelected(null);
-                        toast.success(config.message);
-                    },
-                    onError: () => toast.error(config.error),
+        router.put(
+            config.url(
+                selected.dataType === "rebalance"
+                    ? selected.rebalance_leave_request?.id
+                    : selected.id,
+            ),
+            {},
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setSelected(null);
+                    toast.success(config.message);
                 },
-            );
-        },
-        [selected],
-    );
+                onError: () => toast.error(config.error),
+            },
+        );
+    },
+    [selected],
+);
 
     const isActionable = useMemo(() => {
         if (!selected) return false;
@@ -1129,7 +1120,13 @@ export default function LeaveApproval({ approvals, counts, filters }) {
             {popup === "export" && (
                 <div
                     className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
-                    onClick={(e) => e.target === e.currentTarget && onClose()}
+                    onClick={(e) => {
+                        if (e.target === e.currentTarget) {
+                            setPopup("");
+                            setEndDate("");
+                            setStartDate("");
+                        }
+                    }}
                 >
                     <div
                         role="dialog"
@@ -1314,8 +1311,8 @@ export default function LeaveApproval({ approvals, counts, filters }) {
                 isOpen={selected?.dataType === "rebalance"}
                 onClose={() => setSelected(null)}
                 category="Detail perubahan cuti"
-                title={selected?.rebalance_request?.name ?? "Karyawan"}
-                subtitle={`${selected?.rebalance_request?.position_name ?? "—"} · ${selected?.rebalance_request?.office ?? "—"}`}
+                title={selected?.rebalance_leave_request?.rebalance_request?.name ?? "Karyawan"}
+                subtitle={`${selected?.rebalance_leave_request?.rebalance_request?.position_name ?? "—"} · ${selected?.rebalance_leave_request?.rebalance_request?.office ?? "—"}`}
                 canAction={isActionable}
                 onApprove={() => handleAction("approve")}
                 onReject={() => handleAction("reject")}
@@ -1327,9 +1324,9 @@ export default function LeaveApproval({ approvals, counts, filters }) {
                             Jenis pengajuan
                         </p>
                         <p className="mt-1 font-semibold capitalize">
-                            {selected?.type === "Reset"
+                            {selected?.rebalance_leave_request?.type === "Reset"
                                 ? "Reset Cuti"
-                                : (selected?.type ?? "Perubahan Cuti")}
+                                : (selected?.rebalance_leave_request?.type ?? "Perubahan Cuti")}
                         </p>
                     </div>
                     <div>
@@ -1341,7 +1338,7 @@ export default function LeaveApproval({ approvals, counts, filters }) {
                     <div>
                         <p className="text-xs text-slate-500">Jabatan</p>
                         <p className="mt-1 font-semibold capitalize">
-                            {selected?.hierarchy ?? "—"}
+                            {selected?.rebalance_leave_request?.hierarchy ?? "—"}
                         </p>
                     </div>
                     <div>
@@ -1349,7 +1346,7 @@ export default function LeaveApproval({ approvals, counts, filters }) {
                             Saldo cuti menjadi
                         </p>
                         <p className="mt-1 font-semibold text-rose-700">
-                            {selected?.amount ?? "—"} hari
+                            {selected?.rebalance_leave_request?.amount ?? "—"} hari
                         </p>
                     </div>
                     <div>
@@ -1357,9 +1354,9 @@ export default function LeaveApproval({ approvals, counts, filters }) {
                             Target Perubahan
                         </p>
                         <p className="mt-1 font-semibold capitalize text-rose-700">
-                            {selected?.adjustment_user === "all"
+                            {selected?.rebalance_leave_request?.adjustment_user === "all"
                                 ? "Semua"
-                                : selected?.adjustment_user_data?.name}
+                                : selected?.rebalance_leave_request?.adjustment_user_data?.name}
                         </p>
                     </div>
                 </div>
@@ -1369,7 +1366,7 @@ export default function LeaveApproval({ approvals, counts, filters }) {
                     </p>
                     <div className="mt-2 rounded-xl bg-slate-50 p-4">
                         <p className="whitespace-pre-wrap text-sm leading-6 text-slate-700">
-                            {selected?.reason || "Tidak ada alasan"}
+                            {selected?.rebalance_leave_request?.reason || "Tidak ada alasan"}
                         </p>
                     </div>
                 </div>
@@ -1571,7 +1568,7 @@ export default function LeaveApproval({ approvals, counts, filters }) {
                         </p>
                         <p className="mt-1 font-semibold">
                             {formatDate(
-                                selected?.overtime_request?.created_at ??
+                                selected?.quiz_request_id?.created_at ??
                                     selected?.created_at,
                             )}
                         </p>

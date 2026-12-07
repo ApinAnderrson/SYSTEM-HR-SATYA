@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
+use App\Models\User;
+
 class LoginController extends Controller
 {
     public function create()
@@ -15,28 +17,33 @@ class LoginController extends Controller
         return Inertia::render('Auth/Login');
     }
 
-    public function store(Request $request)
-    {
-        $credentials = $request->validate([
-            'nik' => ['required', 'string'],
-            'password' => ['required', 'string'],
+public function store(Request $request)
+{
+    $credentials = $request->validate([
+        'nik' => ['required', 'string'],
+        'password' => ['required', 'string'],
+    ]);
+
+    // 1. Check if user with the given NIK exists
+    $user = User::where('nik', $credentials['nik'])->first();
+
+    if (! $user) {
+        throw ValidationException::withMessages([
+            'nik' => 'NIK tidak terdaftar atau user tidak ditemukan.',
         ]);
-
-        $authenticated = Auth::attempt($credentials);
-
-        // dd([
-        //     'attempt' => $authenticated,
-        //     'auth_check' => Auth::check(),
-        //     'auth_id' => Auth::id(),
-        //     'session_driver' => config('session.driver'),
-        // ]);
-
-
-        $request->session()->regenerate();
-        // dd($request);
-
-        return redirect()->intended('/dashboard');
     }
+
+    // 2. Attempt authentication (checks password)
+    if (! Auth::attempt($credentials)) {
+        throw ValidationException::withMessages([
+            'password' => 'Kata sandi yang Anda masukkan salah.',
+        ]);
+    }
+
+    $request->session()->regenerate();
+
+    return redirect()->intended('/dashboard');
+}
 
     public function destroy(Request $request)
     {

@@ -2,18 +2,17 @@ import { MonthCalendar } from "@/Components/calendar/ContinuousCalendar";
 import { EventModal } from "@/Components/calendar/EventModal";
 import Group from "@/Components/calendar/Group";
 import AuthenticatedLayout from "@/Layouts/AuthenticatedLayout";
-import { router, Head } from "@inertiajs/react";
+import { router, Head, usePage } from "@inertiajs/react";
 import { CalendarIcon, ChevronRight, Clock3, SkipBack } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 export default function ({events, leaves, employeeBirthdays, permissions, users, groupEvents}){
 
-    console.log(groupEvents);
-
     const [isModalOpen, setIsModalOpen] = useState(false)
     const [selectedDate, setSelectedDate] = useState('')
-    const [page, setPage] = useState('group');
+    const [page, setPage] = useState('calendar');
+    const user = usePage().props.auth?.user;
     // const [selectedEvent, setSelectedEvent] = useState('')
 
     const handleCreate = (data, resetAndCloseModal) => {

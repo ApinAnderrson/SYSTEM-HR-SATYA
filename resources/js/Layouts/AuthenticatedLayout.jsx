@@ -1,5 +1,5 @@
 import AvatarDisplay from "@/Components/reusable/Avatar";
-import { Link, usePage } from "@inertiajs/react";
+import { Link, router, usePage } from "@inertiajs/react";
 import {
     ArrowLeftRight,
     Bell,
@@ -9,6 +9,7 @@ import {
     ClipboardCheck,
     ClipboardList,
     ClipboardListIcon,
+    ClockAlert,
     File,
     FileBadge2,
     FilePlus2,
@@ -71,6 +72,18 @@ const rawNavigation = [
                     "Staff",
                 ],
             },
+            {
+                label: "Lembur",
+                href: "/pengajuan-lembur",
+                icon: FilePlusIcon,
+                allowedHierarchies: [
+                    "Direksi",
+                    "Kepala Bagian",
+                    "Manajer",
+                    "Admin",
+                    "Staff",
+                ],
+            },
         ],
     },
     {
@@ -94,9 +107,28 @@ const rawNavigation = [
         allowedPositions: ["HRD", "Admin"],
     },
     {
+        label: "Absensi",
+        href: "/absensi",
+        icon: ClockAlert,
+        allowedHierarchies: [
+                    "Direksi",
+                    "Kepala Bagian",
+                    "Manajer",
+                    "Admin",
+                    "Staff",
+                ],
+    },
+    {
         label: "Kalendar Satya",
         href: "/kalender-satya",
         icon: Calendar1,
+        allowedHierarchies: [
+                    "Direksi",
+                    "Kepala Bagian",
+                    "Manajer",
+                    "Admin",
+                    "Staff",
+                ],
     },
 ];
 
@@ -109,7 +141,7 @@ const rawLearnAndGrow = [
     {
         label: "Penginputan",
         icon: FormInput,
-        allowedPositions: ["Kepatuhan", "Admin"],
+        allowedPositions: ["Kepatuhan", "Admin"],   
         subItems: [
             {
                 label: "Penginputan Video",
@@ -493,7 +525,7 @@ export default function AuthenticatedLayout({ header, children }) {
                         onClick={closeMobileSidebar}
                     >
                         <div className="grid place-items-center rounded-xl text-lg font-bold text-white shadow-sm">
-                            <img src="img/Logo.png" alt="" className="h-14"/>
+                            <img src="/img/Logo.png" alt="" className="h-14"/>
                         </div>
 {/* 
                         {!sidebarCollapsed && (
@@ -636,7 +668,7 @@ export default function AuthenticatedLayout({ header, children }) {
                 {/* DECORATION */}
                 <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
                     <div className="absolute -left-52 -top-96 h-[60rem] w-[60rem] rounded-full bg-blue-800/5 blur-3xl" />
-                    <div className="absolute -bottom-96 -right-52 h-[100rem] w-[100rem] rounded-full bg-yellow-500/5 blur-3xl" />
+                    <div className="absolute top-[35rem] -right-[50rem] h-[70rem] w-[100rem] rounded-full bg-yellow-500/5 blur-3xl" />
                     <div className="absolute -right-52 -top-64 h-[30rem] w-[30rem] rounded-full bg-indigo-500/10 blur-xl" />
                 </div>
 
@@ -677,14 +709,15 @@ export default function AuthenticatedLayout({ header, children }) {
                     </div>
 
                     <div className="flex items-center gap-1.5 sm:gap-2">
-                        <button
-                            type="button"
-                            className="relative grid h-10 w-10 place-items-center rounded-xl text-neutral-500 transition hover:bg-neutral-100 bg-neutral-100 hover:text-neutral-900"
-                            aria-label="Notifikasi"
+                       <Link
+                            href={route("auditlog.index")}
+                            className="relative grid h-10 w-10 place-items-center rounded-xl bg-neutral-100 text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-900"
+                            aria-label="Audit Log"
+                            title="Audit Log"
                         >
                             <Bell className="h-5 w-5" />
                             <span className="absolute right-2.5 top-2 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white" />
-                        </button>
+                        </Link>
 
                         {/* <button
                             type="button"

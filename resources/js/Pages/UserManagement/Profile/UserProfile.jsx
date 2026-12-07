@@ -1,13 +1,17 @@
+import AvatarDisplay from "@/Components/reusable/Avatar";
 import { DropdownString } from "@/Components/reusable/Dropdown";
 import AuthenticatedLayout from "@/Layouts/AuthenticatedLayout";
 import { Head, router, useForm } from "@inertiajs/react";
 import {
+    ArrowUpRight,
+    Briefcase,
     BriefcaseBusiness,
     Building2,
+    Calendar,
     ChevronLeft,
     ChevronRight,
-    CircleUserRound,
     Edit3,
+    FileText,
     GraduationCap,
     IdCard,
     KeyRound,
@@ -34,24 +38,237 @@ function formatDate(date) {
     return idFormatter.format(parsedDate);
 }
 
-function ProfileField({ label, value, colSpan = 1 }) {
+function ProfileField({ label, value, colSpan = 1, className = "" }) {
     return (
         <div
             className={`rounded-xl bg-neutral-50 p-4 border border-neutral-100 ${
-                colSpan > 1 ? `sm:col-span-${colSpan}` : ""
+                colSpan === 2 ? "sm:col-span-2" : ""
             }`}
         >
             <p className="text-xs font-medium text-neutral-500 mb-1">{label}</p>
-            <p className="text-sm font-semibold text-neutral-900 break-words">
+            <p className={`text-sm font-semibold text-neutral-900 break-words ${className}`}>
                 {value || "—"}
             </p>
         </div>
     );
 }
 
-export default function ProfilePage({ auth, nominatives }) {
+const CAREER_TYPE_BADGES = {
+    mutation: {
+        label: "Mutasi",
+        className: "bg-sky-50 text-sky-700 border-sky-200",
+    },
+    delegation: {
+        label: "Delegasi",
+        className: "bg-amber-50 text-amber-700 border-amber-200",
+    },
+    committee: {
+        label: "Komite / Kepanitiaan",
+        className: "bg-[#484D91]/10 text-[#282B64] border-[#484D91]/20",
+    },
+};
+
+const CAREER_FILTER_OPTIONS = [
+    { key: "all", label: "Semua" },
+    { key: "mutation", label: "Mutasi" },
+    { key: "delegation", label: "Delegasi" },
+    { key: "committee", label: "Komite" },
+];
+
+function CareerLog({ logs = [] }) {
+    const [activeFilter, setActiveFilter] = useState("all");
+
+    const normalizeCategory = (val = "") => {
+        const lower = String(val).toLowerCase().trim();
+        return lower === "commitee" ? "committee" : lower;
+    };
+
+    const filteredLogs =
+        activeFilter === "all"
+            ? logs
+            : logs.filter(
+                  (log) => normalizeCategory(log.category) === activeFilter,
+              );
+
+    return (
+        <div className="mt-6 border-t border-neutral-100 pt-6">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                    <Briefcase className="h-4 w-4 text-[#484D91]" />
+                    <h3 className="text-sm font-semibold text-neutral-900">
+                        Riwayat Karir
+                    </h3>
+                    <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs font-medium text-neutral-600">
+                        {filteredLogs.length}
+                    </span>
+                </div>
+
+                {logs.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                        {CAREER_FILTER_OPTIONS.map((opt) => (
+                            <button
+                                key={opt.key}
+                                type="button"
+                                onClick={() => setActiveFilter(opt.key)}
+                                className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                                    activeFilter === opt.key
+                                        ? "bg-[#282B64] text-white"
+                                        : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200/70"
+                                }`}
+                            >
+                                {opt.label}
+                            </button>
+                        ))}
+                    </div>
+                )}
+            </div>
+
+            {filteredLogs.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-neutral-200 bg-neutral-50/70 p-6 text-center">
+                    <p className="text-xs font-medium text-neutral-500">
+                        Belum ada catatan riwayat karir pada kategori ini.
+                    </p>
+                </div>
+            ) : (
+                <ol className="relative ml-2.5 space-y-4 border-l-2 border-neutral-200 pl-5">
+                    {filteredLogs.map((log, idx) => {
+                        const categoryKey = normalizeCategory(log.category);
+                        const isLatestMutation =
+                            categoryKey === "mutation" &&
+                            logs.findIndex(
+                                (item) =>
+                                    normalizeCategory(item.category) ===
+                                    "mutation",
+                            ) === logs.indexOf(log);
+
+                        const badge = CAREER_TYPE_BADGES[categoryKey] ?? {
+                            label: log.category || "Lainnya",
+                            className:
+                                "bg-neutral-100 text-neutral-700 border-neutral-200",
+                        };
+
+                        const hasFrom = log.from_position || log.from_division;
+                        const hasTo = log.to_position || log.to_division;
+
+                        return (
+                            <li
+                                key={log.id ?? idx}
+                                className="relative rounded-xl border border-neutral-100 bg-neutral-50 p-4 transition hover:border-neutral-200"
+                            >
+                                {/* Timeline Node */}
+                                <span
+                                    className={`absolute -left-[27px] top-5 h-3 w-3 rounded-full ring-4 ring-white ${
+                                        isLatestMutation
+                                            ? "bg-[#282B64]"
+                                            : "bg-neutral-300"
+                                    }`}
+                                />
+
+                                <div className="flex flex-wrap flex-col items-start justify-between gap-2">
+                                    <div className="flex flex-col gap-1">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <p className="text-sm font-semibold text-neutral-900">
+                                                {log.title ||
+                                                    log.to_position ||
+                                                    log.role ||
+                                                    "—"}
+                                            </p>
+                                            <span
+                                                className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${badge.className}`}
+                                            >
+                                                {badge.label}
+                                            </span>
+                                            {isLatestMutation && (
+                                                <span className="rounded-md bg-[#282B64] px-2 py-0.5 text-[11px] font-medium text-white">
+                                                    Posisi Saat Ini
+                                                </span>
+                                            )}
+                                        </div>
+
+                                        {/* Peran / Role (Untuk Committee & Delegation) */}
+                                        {log.role && (
+                                            <p className="mt-1 text-xs font-medium text-neutral-700">
+                                                Peran: {log.role}
+                                            </p>
+                                        )}
+
+                                        {/* Perpindahan Divisi & Jabatan (Untuk Mutation & Delegation) */}
+                                        {(hasFrom || hasTo) && (
+                                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-neutral-600">
+                                                {hasFrom && (
+                                                    <span className="rounded-md bg-white px-2 py-0.5 border border-neutral-200/80">
+                                                        {[
+                                                            log.from_position,
+                                                            log.from_division,
+                                                        ]
+                                                            .filter(Boolean)
+                                                            .join(" • ")}
+                                                    </span>
+                                                )}
+
+                                                {hasFrom && hasTo && (
+                                                    <span className="text-neutral-400">
+                                                        →
+                                                    </span>
+                                                )}
+
+                                                {hasTo && (
+                                                    <span className="rounded-md bg-white px-2 py-0.5 font-semibold text-neutral-800 border border-neutral-200/80">
+                                                        {[
+                                                            log.to_position,
+                                                            log.to_division,
+                                                        ]
+                                                            .filter(Boolean)
+                                                            .join(" • ")}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    <div className="flex items-center gap-1.5 text-xs font-medium text-neutral-500">
+                                        <Calendar className="h-3.5 w-3.5" />
+                                        <span>
+                                            {formatDate(log.start_date)}
+                                            {log.end_date
+                                                ? ` – ${formatDate(log.end_date)}`
+                                                : categoryKey === "mutation"
+                                                  ? " – Sekarang"
+                                                  : ""}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                {(log.reference_number || log.notes) && (
+                                    <div className="mt-3 space-y-1.5 border-t border-neutral-200/70 pt-2.5 text-xs text-neutral-500">
+                                        {log.reference_number && (
+                                            <div className="inline-flex items-center gap-1.5 font-medium text-neutral-600">
+                                                <FileText className="h-3.5 w-3.5 text-neutral-400" />
+                                                <span>
+                                                    No. Referensi:{" "}
+                                                    {log.reference_number}
+                                                </span>
+                                            </div>
+                                        )}
+
+                                        {log.notes && (
+                                            <p className="text-neutral-600 leading-relaxed">
+                                                {log.notes}
+                                            </p>
+                                        )}
+                                    </div>
+                                )}
+                            </li>
+                        );
+                    })}
+                </ol>
+            )}
+        </div>
+    );
+}
+export default function ProfilePage({ auth, nominatives, careerLogs = [] }) {
     const user = auth?.user ?? {};
-    const nominative = nominatives;
+    const nominative = nominatives ?? {};
 
     const formatInitialDate = (dateVal) =>
         dateVal ? String(dateVal).slice(0, 10) : "";
@@ -150,7 +367,7 @@ export default function ProfilePage({ auth, nominatives }) {
             id: 0,
             title: "Informasi Pekerjaan",
             subtitle:
-                "Detail NIP, jabatan, unit penempatan, dan nomor ekstensi.",
+                "Detail NIP, jabatan, unit penempatan, nomor ekstensi, dan riwayat karir.",
             icon: Building2,
         },
         {
@@ -272,7 +489,7 @@ export default function ProfilePage({ auth, nominatives }) {
             <Head title="Profil Karyawan" />
 
             <div className="min-h-screen px-4 py-8 sm:px-6 lg:px-8">
-                <div className="mx-auto max-w-5xl space-y-6 py-8">
+                <div className="mx-auto max-w-7xl space-y-6 py-8">
                     {/* HERO BANNER */}
                     <div className="overflow-hidden rounded-2xl bg-[#282B64] text-white shadow-lg shadow-[#282B64]/10">
                         <div className="relative px-6 py-7 sm:px-8 sm:py-10">
@@ -281,9 +498,16 @@ export default function ProfilePage({ auth, nominatives }) {
 
                             <div className="relative flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
                                 <div className="flex items-center gap-5">
-                                    <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full border-4 border-white/10 bg-white/5 backdrop-blur-sm">
-                                        <User className="h-10 w-10 text-white/80" />
-                                    </div>
+                                    <div className="p-3 bg-white rounded-md">
+                                    <div
+                                                            className={`flex items-center rounded-xl bg-neutral-50 `}
+                                                        >
+                                                            <AvatarDisplay
+                                                                employeeName={user.name}
+                                                                className="h-10 w-10 text-sm"
+                                                            />
+                                                        </div>
+                                                        </div>
                                     <div>
                                         <div className="mb-2 flex items-center gap-2 text-xs font-medium text-white/65">
                                             <span>Akun Pengguna</span>
@@ -384,34 +608,41 @@ export default function ProfilePage({ auth, nominatives }) {
                                     </button>
                                 </div>
 
-                                {/* CARD 0: INFORMASI PEKERJAAN */}
+                                {/* CARD 0: INFORMASI PEKERJAAN & CAREER LOG */}
                                 {currentCard === 0 && (
-                                    <div className="grid gap-4 sm:grid-cols-2">
-                                        <ProfileField
-                                            label="NIP"
-                                            value={data.nip}
-                                        />
-                                        <ProfileField
-                                            label="Nama Pegawai"
-                                            value={data.full_name}
-                                        />
-                                        <ProfileField
-                                            label="Jabatan"
-                                            value={data.position}
-                                        />
-                                        <ProfileField
-                                            label="Nomor Extention"
-                                            value={data.extension_number}
-                                        />
-                                        <ProfileField
-                                            label="Departemen"
-                                            value={data.department}
-                                        />
-                                        <ProfileField
-                                            label="Tanggal Masuk"
-                                            value={formatDate(data.date_joined)}
-                                        />
-                                    </div>
+                                    <>
+                                        <div className="grid gap-4 sm:grid-cols-2">
+                                            <ProfileField
+                                                label="NIP"
+                                                value={data.nip}
+                                            />
+                                            <ProfileField
+                                                className="capitalize"
+                                                label="Nama Pegawai"
+                                                value={data.full_name}
+                                            />
+                                            <ProfileField
+                                                label="Jabatan"
+                                                value={data.position}
+                                            />
+                                            <ProfileField
+                                                label="Nomor Extention"
+                                                value={data.extension_number}
+                                            />
+                                            <ProfileField
+                                                label="Departemen"
+                                                value={data.department}
+                                            />
+                                            <ProfileField
+                                                label="Tanggal Masuk"
+                                                value={formatDate(
+                                                    data.date_joined,
+                                                )}
+                                            />
+                                        </div>
+
+                                        <CareerLog logs={careerLogs} />
+                                    </>
                                 )}
 
                                 {/* CARD 1: BIODATA & PENDIDIKAN */}
@@ -513,12 +744,11 @@ export default function ProfilePage({ auth, nominatives }) {
                                             label="Telepon Rumah"
                                             value={data.home_phone}
                                         />
-                                        <div className="sm:col-span-2">
-                                            <ProfileField
-                                                label="Alamat Domisili"
-                                                value={data.domicile_address}
-                                            />
-                                        </div>
+                                        <ProfileField
+                                            label="Alamat Domisili"
+                                            value={data.domicile_address}
+                                            colSpan={2}
+                                        />
                                         <ProfileField
                                             label="Kelurahan Domisili"
                                             value={data.subdistrict}
@@ -543,9 +773,7 @@ export default function ProfilePage({ auth, nominatives }) {
                                         />
                                         <ProfileField
                                             label="Status Perkawinan"
-                                            value={
-                                                data.marital_status
-                                            }
+                                            value={data.marital_status}
                                         />
                                         <ProfileField
                                             label="Jumlah Anak"
@@ -685,13 +913,15 @@ export default function ProfilePage({ auth, nominatives }) {
                                                 alt="Preview Tanda Tangan"
                                                 className="h-full w-full object-contain p-2 transition duration-300 group-hover:scale-105"
                                             />
-                                            <a
-                                                href={user.signature_link}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="absolute inset-0"
-                                                aria-label="Buka Tanda Tangan"
-                                            />
+                                            {user.signature_link && (
+                                                <a
+                                                    href={user.signature_link}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="absolute inset-0"
+                                                    aria-label="Buka Tanda Tangan"
+                                                />
+                                            )}
                                         </div>
                                     </div>
                                 </div>
@@ -924,7 +1154,7 @@ export default function ProfilePage({ auth, nominatives }) {
                                     </div>
                                     <div>
                                         <label className="mb-1 block text-xs font-medium text-slate-700">
-                                            Nama Pegawai
+                                            Nama Pegawai 
                                         </label>
                                         <input
                                             type="text"

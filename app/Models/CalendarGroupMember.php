@@ -3,10 +3,13 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Traits\Auditable; 
 use Illuminate\Database\Eloquent\Model;
 
 class CalendarGroupMember extends Model
 {
+    use Auditable;
+
     use HasFactory;
 
     protected $fillable = [

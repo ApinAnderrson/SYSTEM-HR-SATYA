@@ -1,10 +1,12 @@
 <?php
 
+use App\Http\Controllers\AttendancesController;
 use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\CalendarGroupEventController;
 use App\Http\Controllers\CareerLogController;
 use App\Http\Controllers\EmployeeApprovalHierarchyController;
 use App\Http\Controllers\EmployeeController;
+use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\EmployeeHierarchyController;
 use App\Http\Controllers\ExportDataController;
 use App\Http\Controllers\GeneratePDFController;
@@ -36,6 +38,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
+    use App\Http\Controllers\ExcelController;
+
 
 
 Route::middleware('auth')->group(function () {
@@ -56,69 +60,47 @@ Route::middleware('auth')->group(function () {
     Route::middleware(['auth', 'profile.complete'])->group(function () {
         Route::get('/dashboard', function () {
             $user = Auth::user();
-            if($user->position_name == 'Direksi') {
-                $userLeaveRequest = LeaveRequest::with('userLeaveRequest')
-                    ->with('leaveType')
-                    ->orderByDesc('created_at')
-                    ->limit(10)
-                    ->get()
-                    ->each(function ($item) {
-                        $item->request_type = 'leave';
-                    });
+            $isDireksi = $user->position_name === 'Direksi';
 
-                $userPermissionRequest = PermissionRequest::with('userPermissionRequest')
-                    ->orderByDesc('created_at')
-                    ->limit(10)
-                    ->get()
-                    ->each(function ($item) {
-                        $item->request_type = 'permission';
-                    });
-            } else {
-                $userLeaveRequest = LeaveRequest::where('user_id', $user->id)
-                    ->with('userLeaveRequest')
-                    // ->with('substitute')
-                    ->with('leaveType')
-                    // ->with('approvals')
-                    ->orderByDesc('created_at')
-                    ->limit(10)
-                    ->get()
-                    ->each(function ($item) {
-                        $item->request_type = 'leave';
-                    });
+            // Sort helper: newest first, ties broken by id
+            $newestFirst = fn ($collection) => $collection->sortBy([
+                fn ($a, $b) => ($b->created_at?->timestamp ?? 0) <=> ($a->created_at?->timestamp ?? 0),
+                fn ($a, $b) => $b->id <=> $a->id,
+            ]);
 
-                $userPermissionRequest = PermissionRequest::where('request_by', $user->id)
-                    ->with('userPermissionRequest')
-                    // ->with('userApprovals')
-                    ->orderByDesc('created_at')
-                    ->limit(10)
-                    ->get()
-                    ->each(function ($item) {
-                        $item->request_type = 'permission';
-                    });
-            };
-            
-            $documents = LearnAndGrowDocument::orderByDesc('created_at')
-                ->limit(5)->get()->each(function($item){
-                    $item->type = 'documents';
-                });
-            $videos = LearnAndGrowVideo::orderByDesc('created_at')
-                ->limit(5)->get()->each(function($item){
-                    $item->type = 'videos';
-                });
+            // Leave & permission requests (Direksi sees everyone, others only their own)
+            $userLeaveRequest = LeaveRequest::with(['userLeaveRequest', 'leaveType'])
+                ->when(!$isDireksi, fn ($q) => $q->where('user_id', $user->id))
+                ->latest()
+                ->limit(10)
+                ->get()
+                ->each(fn ($item) => $item->request_type = 'leave');
 
-            $learnAndGrowCombine = $documents
-                ->concat($videos)
-                ->sortByDesc('created_at')
+            $userPermissionRequest = PermissionRequest::with('userPermissionRequest')
+                ->when(!$isDireksi, fn ($q) => $q->where('request_by', $user->id))
+                ->latest()
+                ->limit(10)
+                ->get()
+                ->each(fn ($item) => $item->request_type = 'permission');
+
+            $combine = $newestFirst($userLeaveRequest->concat($userPermissionRequest))
                 ->take(10)
                 ->values();
 
-            $combine = $userLeaveRequest
-                ->concat($userPermissionRequest)
-                ->sortByDesc('created_at')
+            // Learn & Grow (10 each, so the final 10 are the newest overall)
+            $documents = LearnAndGrowDocument::latest()
+                ->limit(10)
+                ->get()
+                ->each(fn ($item) => $item->type = 'documents');
+
+            $videos = LearnAndGrowVideo::latest()
+                ->limit(10)
+                ->get()
+                ->each(fn ($item) => $item->type = 'videos');
+
+            $learnAndGrowCombine = $newestFirst($documents->concat($videos))
                 ->take(10)
                 ->values();
-
-            // dd($learnAndGrowCombine);
 
             return Inertia::render('Dashboard', [
                 'combine' => $combine,
@@ -129,6 +111,10 @@ Route::middleware('auth')->group(function () {
         Route::get('/', function () {
             return redirect()->route('dashboard');
         })->name('home');
+
+        Route::get('/audit-log', [AuditLogController::class, 'index'])->name('auditlog.index');
+
+        Route::get('/absensi', [AttendancesController::class, 'index'])->name('attendance.index');
 
         Route::get('/profile', [ProfileController::class, 'index'])
             ->name('profile');
@@ -166,7 +152,6 @@ Route::middleware('auth')->group(function () {
         Route::post("/pengajuan-izin-sakit", [PermissionRequestController::class, 'store']);
         Route::post("/pengajuan-lembur", [OvertimeController::class, 'store']);
 
-        Route::post('/careerlog-create', [CareerLogController::class, 'store'])->name('careerlog.store');
 
         Route::get(
             '/permission-requests/{permissionRequest}/pdf',
@@ -193,7 +178,7 @@ Route::middleware('auth')->group(function () {
 
             $request->session()->invalidate();
             $request->session()->regenerateToken();
-        });
+        })->name('logout');
 
         Route::post('/nominative/trigger-update', function (NotificationService $notificationService) {
             $resetTime = now()->addDay();
@@ -258,7 +243,8 @@ Route::middleware('auth')->group(function () {
         Route::get("/karyawan", [EmployeeController::class, 'index']);
         Route::post("/karyawan", [EmployeeController::class, 'store']);
         Route::put("/karyawan/{id}", [EmployeeController::class, 'update'])->name('karyawan.update');
-        
+        Route::delete("/karyawan/{id}", [EmployeeController::class, 'destroy'])->name('karyawan.destroy');
+
         Route::get("/data-pengajuan-karyawan", [ExportDataController::class, 'exportToGoogleSheets'])->name('export.exportAllApprovalData');
 
         Route::get("/hirarki-karyawan", [EmployeeApprovalHierarchyController::class, 'index']);
@@ -272,9 +258,15 @@ Route::middleware('auth')->group(function () {
         
         Route::post('/buat-group', [CalendarGroupEventController::class, 'store'])->name('calendarGroup.store');
         Route::put('/buat-group/{id}', [CalendarGroupEventController::class, 'update'])->name('calendarGroup.update');
+        Route::delete('/buat-group/{id}', [CalendarGroupEventController::class, 'destroy'])->name('calendarGroup.destroy');
 
         Route::put('/edit-agenda/{id}', [CalendarController::class, 'update'])->name('calendar.update');
         Route::delete('/delete-agenda/{id}', [CalendarController::class, 'delete'])->name('calendar.delete');
+
+        // Route::post('/careerlog-create', [CareerLogController::class, 'store'])->name('careerlog.store');
+        Route::post('/career-logs', [CareerLogController::class, 'store'])->name('careerlog.store');
+        Route::put('/career-logs/{careerLog}', [CareerLogController::class, 'update'])->name('careerlog.update');
+        Route::delete('/career-logs/{careerLog}', [CareerLogController::class, 'destroy'])->name('careerlog.destroy');
     });
 
     Route::middleware(['auth', 'position:HRD, Admin, pos:admin', 'profile.complete'])->group(function(){
@@ -292,6 +284,12 @@ Route::middleware('auth')->group(function () {
         Route::get('/penginputan-dokumen', [LearnAndGrowDocumentController::class, 'documentInput']);
         Route::post('/penginputan-dokumen', [LearnAndGrowDocumentController::class, 'createDocumentInput']);
 
+        Route::put('learn-and-grow-video/{video}', [LearnAndGrowVideoController::class, 'update'])->name('learn-and-grow-video.update');
+        Route::put('learn-and-grow-document/{document}', [LearnAndGrowDocumentController::class, 'update'])->name('learn-and-grow-document.update');
+
+        Route::delete('learn-and-grow-video/{video}', [LearnAndGrowVideoController::class, 'destroy'])->name('learn-and-grow-video.destroy');
+        Route::delete('learn-and-grow-document/{document}', [LearnAndGrowDocumentController::class, 'destroy'])->name('learn-and-grow-document.destroy');
+
         Route::get('/kumpulan-kuis', [QuizController::class, 'index'])->name('quizzes.index');
         Route::post('/kumpulan-kuis', [QuizController::class, 'store'])->name('quizzes.store');
         Route::put('/kumpulan-kuis/{quiz}', [QuizController::class, 'update'])->name('quizzes.update');
@@ -303,6 +301,9 @@ Route::middleware('auth')->group(function () {
         Route::delete('/delete-pertanyaan/{quiz}', [QuizController::class, 'deleteQuestion'])->name('quizzes.questions.destroy');
         Route::get('/kumpulan-kuis/ujian/{id}/preview', [QuizController::class, 'quizExamPreview'])->name('quizzes.preview');
     });
+
+Route::get('/excel', [ExcelController::class, 'index'])->name('excel.index');
+Route::post('/excel', [ExcelController::class, 'store'])->name('excel.read');
 });
 
 require __DIR__ . '/auth.php';

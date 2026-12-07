@@ -4,10 +4,13 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use App\Traits\Auditable; 
 
 class PermissionApproval extends Model
 {
     use HasFactory;
+
+    use Auditable;
 
     protected $fillable = [
         'permission_request_id',

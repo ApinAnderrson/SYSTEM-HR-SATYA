@@ -3,6 +3,8 @@ import AuthenticatedLayout from "@/Layouts/AuthenticatedLayout";
 import { Head, Link } from "@inertiajs/react";
 import { ChevronRight, FileText, Filter, Plus, Search } from "lucide-react";
 import LearnAndGrowCard from "@/Components/reusable/LearnAndGrowCard";
+import LearnAndGrowEditPopup from "@/Components/reusable/LearnAndGrowEditPopup";
+import LearnAndGrowDeletePopup from "@/Components/reusable/LearnAndGrowDeletePopup";
 
 // --- MOCK DATA (Gunakan ini sebagai fallback jika props documents belum berupa paginator) ---
 const mockDocuments = {
@@ -69,6 +71,9 @@ export default function DocumentLibrary({ auth, documents = mockDocuments }) {
     // Extract items array and pagination links from Laravel's LengthAwarePaginator object
     const documentList = documents?.data ?? [];
     const paginationLinks = documents?.links ?? [];
+
+        const [editing, setEditing] = useState(null);
+        const [selectedDelete, setSelectedDelete] = useState(null);
 
     const [searchQuery, setSearchQuery] = useState("");
     const [selectedCategory, setSelectedCategory] = useState("Semua");
@@ -181,12 +186,17 @@ export default function DocumentLibrary({ auth, documents = mockDocuments }) {
                                 <LearnAndGrowCard
                                     key={doc.id}
                                     resource={{
+                                        id: doc.id,
                                         type: doc.type || "pdf",
                                         title: doc.title,
                                         description: doc.description,
                                         updatedAt: formatDate(doc.created_at),
                                         url: doc.document_url,
+                                        category: doc.category,
                                     }}
+                                    onEdit={(res) => setEditing(res)}
+                                            onDelete={(res) => setSelectedDelete(res)}
+                                            canManage={auth.user.hierarchy !== "Guest"} // optional: hide the buttons from some users
                                 />
                             ))}
                         </div>
@@ -248,6 +258,18 @@ export default function DocumentLibrary({ auth, documents = mockDocuments }) {
                     scrollbar-width: none;
                 }
             `}</style>
+            <LearnAndGrowEditPopup
+                            open={!!editing}
+                            resource={editing}
+                            onClose={() => setEditing(null)}
+                            categories={["SOP", "Peraturan", "Sosialisasi"]} // optional suggestions
+                        />
+            
+                        <LearnAndGrowDeletePopup
+                            open={!!selectedDelete}
+                            resource={selectedDelete}
+                            onClose={() => setSelectedDelete(null)}
+                        />
         </AuthenticatedLayout>
     );
 }

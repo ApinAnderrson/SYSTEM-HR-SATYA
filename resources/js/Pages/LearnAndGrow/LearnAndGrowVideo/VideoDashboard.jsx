@@ -3,6 +3,8 @@ import AuthenticatedLayout from "@/Layouts/AuthenticatedLayout";
 import { Head, Link } from "@inertiajs/react";
 import { ChevronRight, PlayCircle, Plus, Search, Video } from "lucide-react";
 import LearnAndGrowCard from "@/Components/reusable/LearnAndGrowCard";
+import LearnAndGrowEditPopup from "@/Components/reusable/LearnAndGrowEditPopup";
+import LearnAndGrowDeletePopup from "@/Components/reusable/LearnAndGrowDeletePopup";
 
 const categories = [
     "Semua",
@@ -15,6 +17,9 @@ export default function VideoLibrary({ auth, videos }) {
     const user = auth?.user ?? { name: "Karyawan" };
 
     console.log(videos);
+
+        const [editing, setEditing] = useState(null);
+        const [selectedDelete, setSelectedDelete] = useState(null);
 
     // Extract items array and pagination links from Laravel's LengthAwarePaginator object
     const videoList = videos?.data ?? [];
@@ -108,12 +113,17 @@ export default function VideoLibrary({ auth, videos }) {
                                 <LearnAndGrowCard
                                     key={video.id}
                                     resource={{
+                                        id: video.id,
                                         type: "video",
                                         title: video.title,
                                         description: video.description,
                                         updatedAt: video.created_at,
                                         url: video.video_url,
+                                        category: video.category,
                                     }}
+                                        onEdit={(res) => setEditing(res)}
+                                        onDelete={(res) => setSelectedDelete(res)}
+                                        canManage={auth.user.hierarchy !== "Guest"} // optional: hide the buttons from some users
                                 />
                             ))}
                         </div>
@@ -162,6 +172,19 @@ export default function VideoLibrary({ auth, videos }) {
                     )}
                 </div>
             </div>
+
+            <LearnAndGrowEditPopup
+                            open={!!editing}
+                            resource={editing}
+                            onClose={() => setEditing(null)}
+                            categories={["SOP", "Peraturan", "Sosialisasi"]} // optional suggestions
+                        />
+            
+                        <LearnAndGrowDeletePopup
+                            open={!!selectedDelete}
+                            resource={selectedDelete}
+                            onClose={() => setSelectedDelete(null)}
+                        />
         </AuthenticatedLayout>
     );
 }

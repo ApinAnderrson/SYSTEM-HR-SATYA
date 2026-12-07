@@ -23,6 +23,7 @@ export default function Group({
     const [loading, setLoading] = useState(false);
 
     const [selectedId, setSelectedId] = useState(null)
+    const [processing, setProcessing] = useState(false);
 
     const members = [];
     
@@ -72,6 +73,20 @@ export default function Group({
             setPopup(null); // atau setPopup(null) sesuai props
         }, 500);
     };
+
+    const deleteGroup = (id) => {
+        if (!id) return;
+        setProcessing(true);
+        router.delete(route('calendarGroup.destroy', id), {
+            preserveScroll: true,
+            onSuccess: () => {
+                setPopup("");
+                setProcessing(false);
+                setSelectedId(null);
+                toast.success("Berhasil delete Group.");
+            },
+        })
+    }
 
     console.log(groupEvents)
 
@@ -160,7 +175,7 @@ export default function Group({
 
                     <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
                         {groupEvents.map((group) => (
-                            <article className="flex min-h-[340px] max-h-[340px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+                            <article className="flex min-h-[500px] max-h-[340px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
                                 <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
                                     <div className="flex min-w-0 items-center gap-3">
                                         <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#282B64]/[0.07] text-[#282B64]">
@@ -179,13 +194,34 @@ export default function Group({
                                             aria-label="Edit grup"
                                             title="Edit grup"
                                             className="grid h-9 w-9 place-items-center rounded-lg text-slate-400 transition hover:bg-[#282B64]/[0.06] hover:text-[#282B64] focus:outline-none focus:ring-2 focus:ring-[#4698C2]/30"
-                                        >
+                                            onClick={()=>{
+                                                setPopup('edit')
+                                                setGroupName(group.group_name)
+                                                setSelectedId(group.id)
+                                                group.members.map((member) => 
+                                                setAddedMembers((prev) => ({
+                                                    ...prev,
+                                                    selectedUsers: [
+                                                        ...(prev.selectedUsers || []),
+                                                        {
+                                                            username: member.user_details.name,
+                                                            user_id: member.user_details.id
+                                                        }
+                                                    ]
+                                                }))
+                                            )
+                                            }}                                   >
                                             <Edit3 className="h-4 w-4" />
                                         </button>
                                         <button
                                             type="button"
                                             aria-label="Hapus grup"
                                             title="Hapus grup"
+                                            onClick={()=>{
+                                                setPopup('delete')
+                                                setGroupName(group.group_name)
+                                                setSelectedId(group.id)
+                                            }}
                                             className="grid h-9 w-9 place-items-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600 focus:outline-none focus:ring-2 focus:ring-red-200"
                                         >
                                             <Trash2 className="h-4 w-4" />
@@ -427,7 +463,7 @@ export default function Group({
                     </div>
                 </div>
             )}
-            {popup === "edit" || popup === 'addMembers' && (
+            {(popup === "edit" || popup === 'addMembers') && (
                 <div onClick={()=>{
                         setPopup(null)
                         setAddedMembers((prev)=>({
@@ -562,6 +598,54 @@ export default function Group({
                         </form>
                     </div>
                 </div>
+            )}
+            {popup === "delete" && (
+                <div
+                                    onClick={(event) => {
+                                        if (event.target === event.currentTarget) {
+                                            setPopup(null);
+                                            setSelectedId(null);
+                                            setProcessing(false);
+                                        }
+                                    }}
+                                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+                                >
+                                    <div className="w-full max-w-md rounded-3xl border border-neutral-200 bg-white p-6 shadow-2xl sm:p-8">
+                                        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-100 text-rose-600">
+                                            <Trash2 className="h-6 w-6" />
+                                        </div>
+                
+                                        <h3 className="text-lg font-bold text-neutral-900">
+                                            Hapus Pertanyaan?
+                                        </h3>
+                
+                                        <p className="mt-2 text-sm leading-relaxed text-neutral-500">
+                                            Apakah kamu yakin ingin menghapus pertanyaan ini?
+                                            Pilihan jawaban terkait juga sebaiknya dihapus
+                                            melalui controller. Tindakan ini tidak dapat
+                                            dibatalkan.
+                                        </p>
+                
+                                        <div className="mt-6 flex justify-end gap-3">
+                                            <button
+                                                type="button"
+                                                onClick={() => setPopup(null)}
+                                                className="rounded-xl border border-neutral-300 px-4 py-2.5 text-sm font-semibold text-neutral-600 transition hover:bg-neutral-50"
+                                            >
+                                                Batal
+                                            </button>
+                
+                                            <button
+                                                type="button"
+                                                onClick={()=>deleteGroup(selectedId)}
+                                                disabled={processing}
+                                                className="rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-700 disabled:opacity-50"
+                                            >
+                                                {processing ? "Menghapus..." : "Ya, Hapus"}
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
             )}
         </div>
     );

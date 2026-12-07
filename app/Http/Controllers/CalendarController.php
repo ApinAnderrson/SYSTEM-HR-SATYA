@@ -63,8 +63,6 @@ class CalendarController extends Controller
             'start_time' => ['nullable', 'string'],
             'description' => ['nullable', 'string'],
         ]);
-
-        
         // dd($validated);
         
         try {

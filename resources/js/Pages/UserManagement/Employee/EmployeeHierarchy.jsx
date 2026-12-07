@@ -14,6 +14,8 @@ export default function EmployeeHierarchy({
 }){
     const [popup, setPopup] = useState('');
     const [selectedId, setSelectedId] = useState(0);
+
+const [isDeleting, setIsDeleting] = useState(false);
     // console.log(employees, positionName);
     const { data, setData, post, put, processing, errors, reset, clearErrors } = useForm({
         positionName: "",
@@ -24,7 +26,7 @@ export default function EmployeeHierarchy({
         director_2: "",
     });
 
-    console.log(hierarchies);
+    console.log(hierarchies, positionNameList);
 
     function selectedEmployeeData (e_id) {
         return employees.find((item) => String(item.id) === String(e_id))
@@ -103,6 +105,12 @@ export default function EmployeeHierarchy({
         })
     }
 
+    const usedPositions = new Set(hierarchies.map((h)=>h.requester_position_name));
+
+    const positionNameListOptions = positionNameList.filter((item, i) => !usedPositions.has(item));
+
+    console.log(positionNameListOptions);
+
     return (
         <AuthenticatedLayout user={auth.user}>
             <Head title="Hirarki Persetujuan Cuti" />
@@ -170,7 +178,7 @@ export default function EmployeeHierarchy({
                                             <div>
                                                 <DropdownString
                                                     label={"Jabatan"}
-                                                    list={positionNameList}
+                                                    list={positionNameListOptions}
                                                     data={data.positionName}
                                                     setData={(value) =>
                                                         setData(
@@ -242,6 +250,7 @@ export default function EmployeeHierarchy({
                                                     // inputClass={inputClass}
                                                     required={false}
                                                     placeholder="Pilih Approval"
+                                                    netralAnswer={true}
                                                 />
                                             </div>
                                             <div>
@@ -258,6 +267,7 @@ export default function EmployeeHierarchy({
                                                     errors={errors.manager}
                                                     // inputClass={inputClass}
                                                     placeholder="Pilih Approval"
+                                                    netralAnswer={true}
                                                 />
                                             </div>
                                             <div>
@@ -274,6 +284,7 @@ export default function EmployeeHierarchy({
                                                     errors={errors.director_1}
                                                     // inputClass={inputClass}
                                                     placeholder="Pilih Approval"
+                                                    netralAnswer={true}
                                                 />
                                             </div>
                                             <div>
@@ -290,6 +301,7 @@ export default function EmployeeHierarchy({
                                                     errors={errors.director_2}
                                                     // inputClass={inputClass}
                                                     placeholder="Pilih Approval"
+                                                    netralAnswer={true}
                                                 />
                                             </div>
                                         </div>
@@ -577,7 +589,7 @@ export default function EmployeeHierarchy({
                                         <div>
                                             <DropdownString
                                                 label={"Jabatan"}
-                                                list={positionNameList}
+                                                list={positionNameListOptions}
                                                 data={data.positionName}
                                                 setData={(value) =>
                                                     setData(
@@ -649,6 +661,7 @@ export default function EmployeeHierarchy({
                                                 // inputClass={inputClass}
                                                 required={false}
                                                 placeholder="Pilih Approval"
+                                                netralAnswer={true}
                                             />
                                         </div>
                                         <div>
@@ -662,6 +675,7 @@ export default function EmployeeHierarchy({
                                                 errors={errors.manager}
                                                 // inputClass={inputClass}
                                                 placeholder="Pilih Approval"
+                                                netralAnswer={true}
                                             />
                                         </div>
                                         <div>
@@ -675,6 +689,7 @@ export default function EmployeeHierarchy({
                                                 errors={errors.director_1}
                                                 // inputClass={inputClass}
                                                 placeholder="Pilih Approval"
+                                                netralAnswer={true}
                                             />
                                         </div>
                                         <div>
@@ -688,6 +703,7 @@ export default function EmployeeHierarchy({
                                                 errors={errors.director_2}
                                                 // inputClass={inputClass}
                                                 placeholder="Pilih Approval"
+                                                netralAnswer={true}
                                             />
                                         </div>
                                     </div>
@@ -715,45 +731,45 @@ export default function EmployeeHierarchy({
             {popup === "delete" && (
                 <div
                     onClick={(e) => {
-                        // Menutup modal jika klik di luar area card (backdrop)
-                        if (e.target === e.currentTarget) {
-                            setPopup("");
-                        }
+                        if (e.target === e.currentTarget && !isDeleting) setPopup("");
                     }}
-                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm px-4 animate-fade-in"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="delete-title"
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
                 >
-                    <div className="w-full max-w-md p-6 sm:p-8 rounded-3xl bg-white shadow-2xl overflow-hidden border border-neutral-100 space-y-6">
-                        {/* Header / Ikon Peringatan */}
-                        <div className="flex flex-col items-center text-center space-y-3">
-                            <div className="h-14 w-14 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center">
-                                <AlertTriangle className="h-7 w-7" />
-                            </div>
-                            <div className="space-y-1">
-                                <h3 className="text-xl font-bold text-neutral-900">
-                                    Hapus Hirarki?
-                                </h3>
-                                <p className="text-sm text-neutral-500 leading-relaxed">
-                                    Apakah anda yaakin ingin menghapus hirarki
-                                    ini?
-                                </p>
-                            </div>
+                    <div className="w-full max-w-md rounded-3xl border border-neutral-200 bg-white p-6 shadow-2xl sm:p-8">
+                        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-100 text-rose-600">
+                            <Trash2 className="h-6 w-6" />
                         </div>
 
-                        {/* Tombol Aksi */}
-                        <div className="flex items-center gap-3 pt-2">
+                        <h3 id="delete-title" className="text-lg font-bold text-neutral-900">
+                            Hapus Hirarki Ini?
+                        </h3>
+
+                        <p className="text-sm leading-relaxed text-neutral-500">
+                            Tindakan ini tidak dapat dibatalkan. Jalur persetujuan untuk
+                            jabatan ini akan dihapus permanen.
+                        </p>
+
+                        <div className="mt-6 flex justify-end gap-3">
                             <button
                                 type="button"
                                 onClick={() => setPopup("")}
-                                className="flex-1 px-5 py-3 rounded-2xl border border-neutral-200 text-sm font-semibold text-neutral-600 hover:bg-neutral-50 transition"
+                                disabled={isDeleting}
+                                className="rounded-xl border border-neutral-300 px-4 py-2.5 text-sm font-semibold text-neutral-600 transition hover:bg-neutral-50 disabled:opacity-50"
                             >
-                                Periksa Lagi
+                                Batal
                             </button>
+
                             <button
                                 type="button"
                                 onClick={(e) => deleteHierarchy(e, selectedId)}
-                                className="flex-1 px-5 py-3 rounded-2xl bg-[#282B64] text-white text-sm font-semibold hover:bg-[#282B64]/95 transition shadow-lg shadow-[#282B64]/20"
+                                disabled={isDeleting}
+                                className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-700 disabled:opacity-50"
                             >
-                                Ya, Kumpulkan
+                                {isDeleting && <Loader2 className="h-4 w-4 animate-spin" />}
+                                {isDeleting ? "Menghapus..." : "Ya, Hapus"}
                             </button>
                         </div>
                     </div>

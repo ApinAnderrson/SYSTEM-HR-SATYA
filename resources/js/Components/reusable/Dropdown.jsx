@@ -156,6 +156,7 @@ export function DropdownAvatar({
     errors,
     placeholder = "Pilih opsi",
     required = false,
+    netralAnswer
 }) {
     const [isOpen, setIsOpen] = useState(false);
     const dropdownRef = useRef(null);
@@ -196,6 +197,19 @@ export function DropdownAvatar({
 
                 {isOpen && (
                     <div className="absolute z-50 mt-1 flex h-64 w-full flex-col overflow-auto rounded-2xl border border-neutral-200 bg-white p-2 shadow-lg">
+                        {netralAnswer && (
+                            <button
+                                key={"kosong"}
+                                type="button"
+                                onClick={() => handleSelect('')}
+                                className="w-full rounded-lg flex items-center gap-3 px-4 py-2 text-left text-sm capitalize hover:bg-gray-100"
+                            >
+                                <div className="w-10 h-10 flex items-center justify-center border border-gray-200 rounded-lg">
+                                    {/* <AvatarDisplay employeeName={''} /> */}
+                                </div>
+                                <p>Kosongkan Karyawan</p>
+                            </button>
+                        )}
                         {list.map((item) => (
                             <button
                                 key={item.id}
@@ -225,9 +239,12 @@ export function DropdownAvatar({
         errors,
         placeholder = "Pilih opsi",
         required = false,
+        netralAnswer
     }) {
         const [isOpen, setIsOpen] = useState(false);
         const dropdownRef = useRef(null);
+
+        console.log(list, data)
 
         useEffect(() => {
             function handleClickOutside(event) {
@@ -263,6 +280,16 @@ export function DropdownAvatar({
 
                     {isOpen && (
                         <div className="absolute z-[999] mt-1 flex max-h-64 w-full flex-col overflow-auto rounded-2xl border border-neutral-200 bg-white p-4 shadow-lg">
+                            {netralAnswer && (
+                                <button
+                                    key={index}
+                                    type="button"
+                                    onClick={() => handleSelect('')}
+                                    className="w-full rounded-lg px-4 py-2 text-left text-sm capitalize hover:bg-gray-100"
+                                >
+                                    Kosong
+                                </button>
+                            )}
                             {list.map((item, index) => (
                                 <button
                                     key={index}

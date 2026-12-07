@@ -6,9 +6,12 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Traits\Auditable; 
 
 class User extends Authenticatable
 {
+    use Auditable;
     /** @use HasFactory<\Database\Factories\UserFactory> */
     use HasFactory, Notifiable;
 
@@ -63,6 +66,13 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    public function careerLogs(): HasMany
+    {
+        return $this->hasMany(CareerLog::class, 'user_id')
+            ->orderByDesc('start_date')
+            ->orderByDesc('id');
     }
 
     public function hasCompletedProfile(): bool 
